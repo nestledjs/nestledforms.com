@@ -29,10 +29,11 @@ FormFieldClass.text('username', {
 
 ### Text-specific options
 
-| Option        | Type     | Default | Description             |
-| ------------- | -------- | ------- | ----------------------- |
-| `placeholder` | `string` | —       | Placeholder text        |
-| `maxLength`   | `number` | —       | Maximum character count |
+| Option        | Type     | Default | Description      |
+| ------------- | -------- | ------- | ---------------- |
+| `placeholder` | `string` | —       | Placeholder text |
+
+To limit the length, use a `schema` (`z.string().max(20)`) or a `validate` function.
 
 ---
 
@@ -52,9 +53,8 @@ FormFieldClass.textArea('bio', {
 
 | Option        | Type     | Default | Description                 |
 | ------------- | -------- | ------- | --------------------------- |
-| `rows`        | `number` | `3`     | Number of visible text rows |
+| `rows`        | `number` | `4`     | Number of visible text rows |
 | `placeholder` | `string` | —       | Placeholder text            |
-| `maxLength`   | `number` | —       | Maximum character count     |
 
 ---
 
@@ -74,7 +74,7 @@ FormFieldClass.email('email', {
 })
 ```
 
-The email field automatically validates email format in addition to any custom `validate` function you provide.
+Since 0.10.1 the email field checks the address format by default, with the same pattern as Zod 4's `z.email()`, and shows "Please enter a valid email address" (override it with `errorMessages.invalid_format`). An empty optional field passes. A custom `validate` function or a field `schema` **replaces** the built-in check, so when you add one, include the format check yourself — for example `schema: z.email()`. See [Built-in format checks](/docs/validation#built-in-format-checks).
 
 ### Email-specific options
 
@@ -126,7 +126,7 @@ FormFieldClass.password('confirmPassword', {
 
 ## URL
 
-A text input with URL validation. Renders with `type="url"` for proper keyboard on mobile.
+A text input that renders with `type="url"` for the proper keyboard on mobile. It has no built-in format check (the form sets `noValidate`), so add a `schema` such as `z.url()` if you need one.
 
 ```tsx
 FormFieldClass.url('website', {
@@ -156,7 +156,7 @@ FormFieldClass.phone('phone', {
 })
 ```
 
-The phone field provides a country code selector and automatically formats the number based on the selected country. It uses `react-native-phone-number-input` on native and a built-in phone input component on web.
+On web, the field checks that the value is a possible phone number for `defaultCountry` ("Please enter a valid phone number"); a custom `validate` replaces that check. Set `showCountrySelect: true` to render a country selector that formats the number and stores it in international (E.164) format. On native, the phone field is a plain text input with the phone keypad, with no country selector and no format check.
 
 When used declaratively via the `fields` array (as above), the phone field is lazy-loaded automatically — its ~150 KB of libphonenumber country metadata stays out of the main bundle. If you need the component directly, import it from the dedicated subpath (it is no longer exported from `@nestledjs/forms`):
 
@@ -166,9 +166,10 @@ import { PhoneField } from '@nestledjs/forms/phone'
 
 ### Phone-specific options
 
-| Option           | Type     | Default | Description          |
-| ---------------- | -------- | ------- | -------------------- |
-| `defaultCountry` | `string` | `'US'`  | Default country code |
+| Option              | Type      | Default | Description                                                    |
+| ------------------- | --------- | ------- | -------------------------------------------------------------- |
+| `defaultCountry`    | `string`  | `'US'`  | Country used to check (and, with the selector, format) numbers |
+| `showCountrySelect` | `boolean` | `false` | Show a country selector (web only)                             |
 
 ---
 
@@ -210,7 +211,6 @@ const fields = [
   FormFieldClass.checkbox('hasCompany', { label: 'I represent a company' }),
   FormFieldClass.text('companyName', {
     label: 'Company Name',
-    required: true,
     showWhen: (values) => values.hasCompany === true,
     requiredWhen: (values) => values.hasCompany === true,
   }),

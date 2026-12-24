@@ -2,10 +2,10 @@
 title: Validation
 nextjs:
   metadata:
-    description: Validate Nestled Forms fields with simple functions, Zod schemas, cross-field validation, and async checks.
+    description: Validate Nestled Forms fields with simple functions, Zod or any Standard Schema validator, cross-field validation, and async checks.
 ---
 
-Every form needs validation. Nestled Forms provides multiple approaches — from simple functions to Zod schemas to cross-field validation and async checks. {% .lead %}
+Every form needs validation. Nestled Forms provides multiple approaches — from simple functions to schemas (Zod, Valibot, ArkType or any Standard Schema validator) to cross-field validation and async checks. {% .lead %}
 
 ---
 
@@ -31,16 +31,16 @@ FormFieldClass.text('username', {
 
 ## Required fields
 
-Set `required: true` to enforce that the field has a value. Empty strings, `null`, and `undefined` are treated as empty.
+Set `required: true` to enforce that the field has a value. The default message comes from `strings.requiredError` (see [Localization](/docs/localization)).
 
 ```tsx
 FormFieldClass.email('email', {
   label: 'Email',
-  required: true, // Shows "Required" error if empty
+  required: true, // Shows "This field is required" if empty
 })
 ```
 
-`required` works reliably in every configuration, including mixed forms where other fields use Zod schemas. Two edge cases worth knowing:
+`required` works reliably in every configuration, including mixed forms where other fields use schemas. Empty strings (including whitespace-only), `null`, `undefined`, empty arrays and `NaN` (a cleared number input) count as empty. Two edge cases worth knowing:
 
 - `0` counts as a filled value for required number fields
 - `false` fails a required checkbox — required checkboxes have must-be-checked semantics
@@ -70,16 +70,16 @@ FormFieldClass.text('companyName', {
 
 ---
 
-## Zod schema validation
+## Schema validation
 
-Use Zod schemas for type-safe validation with rich error messages.
+Pass a schema to `schema` for type-safe validation with rich error messages. `schema` accepts Zod and any other [Standard Schema](https://standardschema.dev) validator, such as Valibot or ArkType. The examples use Zod 4; install Zod 4.6.6 or later (see [Installation](/docs/installation#peer-dependencies)).
 
 ```tsx
 import { z } from 'zod'
 
 FormFieldClass.text('email', {
   label: 'Email',
-  schema: z.string().email('Invalid email format').min(5, 'Too short'),
+  schema: z.email('Invalid email format').min(5, 'Too short'),
 })
 ```
 
@@ -90,7 +90,92 @@ FormFieldClass.number('age', {
 })
 ```
 
-Zod validation runs automatically when the field value changes or on blur, depending on your form configuration.
+A field shows the first schema issue for its value. To replace a schema's message, key `errorMessages` on the issue code:
+
+```tsx
+FormFieldClass.text('username', {
+  label: 'Username',
+  required: true,
+  schema: z
+    .string()
+    .min(3)
+    .max(20)
+    .regex(/^[a-zA-Z0-9_]+$/),
+  errorMessages: {
+    required: 'Pick a username',
+    too_small: 'Usernames are at least 3 characters',
+    invalid_format: 'Letters, numbers and underscores only',
+  },
+})
+```
+
+Issue codes come from the validator. Zod and ArkType issues have one; Valibot issues don't, so with Valibot put the message in the schema (`v.minLength(3, 'Too short')`).
+
+{% callout type="warning" title="Zod 3 → Zod 4 issue codes" %}
+Zod 4 renamed `invalid_string` to `invalid_format` and `invalid_enum_value` to `invalid_value`. `too_small`, `too_big` and `invalid_type` are unchanged. Nestled Forms passes your key straight through, so check `errorMessages` keys written against Zod 3 when you upgrade.
+{% /callout %}
+
+### Valibot and other validators
+
+```tsx
+import * as v from 'valibot'
+
+FormFieldClass.text('username', {
+  label: 'Username',
+  schema: v.pipe(
+    v.string(),
+    v.minLength(3, 'Username must be at least 3 characters'),
+  ),
+})
+```
+
+Zod 3 schemas still work, including releases older than 3.24 that predate Standard Schema, but only Zod 4 is tested.
+
+---
+
+## Built-in format checks
+
+Two field types check their format without any rules from you (web, `@nestledjs/forms`):
+
+- **Email** (since 0.10.1): the same pattern as Zod 4's `z.email()`. The message is "Please enter a valid email address"; set `errorMessages.invalid_format` to change it.
+- **Phone**: the number must be a possible phone number for `defaultCountry` (default `US`), or in international format when `showCountrySelect` is on. The message is "Please enter a valid phone number".
+
+An empty optional field passes; `required` decides whether it may be empty. A field's own `validate` replaces the built-in check, so `validate: () => true` accepts any text. On an email field a field `schema` replaces it too: include `z.email()` in that schema to keep the check.
+
+{% callout title="Form-level schema gap" %}
+The built-in checks don't run when `<Form>` has a form-level `schema` and no field declares `required`, `requiredWhen`, `schema`, `validate` or `validateWithForm`: the form then validates with that schema alone. In that setup, put `z.email()` in the form schema.
+{% /callout %}
+
+---
+
+## Form-level schema
+
+Pass `schema` to `<Form>` (or `NativeForm`) to validate the whole value object — useful for rules that span fields, or when the schema already exists elsewhere. Field rules still run alongside it, and a field-level error wins when both report the same key.
+
+```tsx
+const signup = z
+  .object({
+    email: z.email(),
+    password: z.string().min(12),
+    confirmPassword: z.string(),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    error: 'Passwords must match',
+    path: ['confirmPassword'],
+  })
+
+;<Form id="signup" schema={signup} fields={fields} submit={createAccount} />
+```
+
+Each field shows the first issue the schema reports for its path. When the form has no field-level rules, `submit` receives the schema's output (trimmed, coerced or defaulted values included).
+
+An issue with no path — a whole-object `.refine()` without `path` — blocks the submit but belongs to no field. Give the refinement a `path`, as above, or read it from `formState.errors[FORM_ERROR_KEY]` (`FORM_ERROR_KEY` is exported). An issue on an array itself is reported at `items.root`, next to the errors of its items.
+
+If you call `useForm` yourself, the same resolver is exported: `useForm({ resolver: standardSchemaResolver(signup) })`, or `buildFieldsResolver({ schema: signup, fields })` to include field rules.
+
+### Nested keys
+
+Dotted keys such as `address.city` validate and submit as nested values (`{ address: { city: '…' } }`). In a form-level schema, nest the object the same way.
 
 ---
 
@@ -114,7 +199,7 @@ FormFieldClass.password('confirmPassword', {
 
 ### validationDependencies
 
-When you use `validateWithForm`, specify `validationDependencies` to tell the form which other fields should trigger re-validation of this field.
+`validationDependencies` lists the fields a `validateWithForm` rule reads.
 
 ```tsx
 FormFieldClass.datePicker('endDate', {
@@ -132,7 +217,9 @@ FormFieldClass.datePicker('endDate', {
 })
 ```
 
-Without `validationDependencies`, the field only validates when its own value changes. Adding dependencies ensures validation runs when related fields change too.
+{% callout title="Not yet acted on" %}
+`validationDependencies` is part of the field options type, but the current release does not use it: a `validateWithForm` rule runs whenever its own field is validated (on blur, on change after a failed submit, and on submit).
+{% /callout %}
 
 ---
 
@@ -163,7 +250,7 @@ FormFieldClass.email('email', {
 })
 ```
 
-Async validation is debounced to avoid excessive API calls.
+Async validation is not debounced. It runs when the field is validated (on blur, on submit, and on every change once a submit has failed), so keep server checks cheap or cache them.
 
 ---
 
@@ -206,16 +293,16 @@ const fields = [
 ]
 ```
 
-Use `validateGroup` from the form context to validate a specific step:
+Use the `validateGroup` utility with the form context to validate a specific step. It takes the form, the group name and the field definitions:
 
 ```tsx
-import { useFormContext } from '@nestledjs/forms'
+import { useFormContext, validateGroup } from '@nestledjs/forms'
 
 function StepNavigation({ currentStep, onNext }) {
-  const { validateGroup } = useFormContext()
+  const form = useFormContext()
 
   const handleNext = async () => {
-    const isValid = await validateGroup(`step${currentStep}`)
+    const isValid = await validateGroup(form, `step${currentStep}`, fields)
     if (isValid) onNext()
   }
 
@@ -260,26 +347,9 @@ When the condition is `false`, the field skips validation entirely — even if `
 
 ## Validation timing
 
-Control when validation runs:
+Validation runs when a field loses focus and when the form is submitted, then on every change once a submit has failed. The timing is fixed: `Form` does not take `validateOnBlur` or `validateOnChange` props.
 
-```tsx
-<Form
-  id="my-form"
-  fields={fields}
-  submit={handleSubmit}
-  validateOnBlur // Validate when field loses focus
-  validateOnChange // Validate as user types
->
-  <button type="submit">Submit</button>
-</Form>
-```
-
-| Setting            | Behavior                                 |
-| ------------------ | ---------------------------------------- |
-| `validateOnBlur`   | Validates when the user leaves the field |
-| `validateOnChange` | Validates on every keystroke/change      |
-| Neither            | Validates only on form submission        |
-| Both               | Validates on change and on blur          |
+A blocked submit shows each field's message under it, marks the input `aria-invalid`, and moves focus to the first invalid field in document order.
 
 ---
 
@@ -288,7 +358,7 @@ Control when validation runs:
 You can use multiple validation approaches on the same field. They run in this order:
 
 1. `required` check
-2. `schema` (Zod) validation
+2. `schema` validation
 3. `validate` function
 4. `validateWithForm` cross-field validation
 
@@ -351,11 +421,14 @@ import {
 
 ## Programmatic errors
 
-Set errors manually from the form context:
+`useFormContext()` returns react-hook-form's `useForm` result, so set errors with its `setError`:
 
 ```tsx
 const { setError } = useFormContext()
 
 // After a failed API call
-setError('email', 'This email is already registered')
+setError('email', {
+  type: 'server',
+  message: 'This email is already registered',
+})
 ```

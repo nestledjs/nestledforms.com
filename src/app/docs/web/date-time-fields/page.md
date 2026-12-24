@@ -22,14 +22,17 @@ FormFieldClass.datePicker('birthDate', {
 
 ### DatePicker-specific options
 
-| Option         | Type             | Default | Description        |
-| -------------- | ---------------- | ------- | ------------------ |
-| `placeholder`  | `string`         | —       | Placeholder text   |
-| `defaultValue` | `string \| Date` | —       | Initial date value |
+| Option          | Type      | Default        | Description                                                                |
+| --------------- | --------- | -------------- | -------------------------------------------------------------------------- |
+| `defaultValue`  | `string`  | —              | Initial date, `YYYY-MM-DD` (a full ISO string is trimmed to its date part) |
+| `min`           | `string`  | —              | Earliest selectable date, `YYYY-MM-DD`                                     |
+| `max`           | `string`  | `'9999-12-31'` | Latest selectable date, `YYYY-MM-DD`                                       |
+| `placeholder`   | `string`  | —              | Placeholder text                                                           |
+| `useController` | `boolean` | `false`        | Render through react-hook-form's `Controller` instead of `register`        |
 
 ### Date format
 
-Dates are stored as ISO 8601 strings (`YYYY-MM-DD`). The display format follows the user's locale.
+Dates are stored as `YYYY-MM-DD` strings. If the form value is a full ISO string (for example `'2024-01-15T00:00:00.000Z'` from a server), the field keeps its date part as-is, so calendar dates never shift with the timezone.
 
 ---
 
@@ -47,34 +50,41 @@ FormFieldClass.dateTimePicker('eventStart', {
 
 ### DateTimePicker-specific options
 
-| Option         | Type             | Default | Description            |
-| -------------- | ---------------- | ------- | ---------------------- |
-| `placeholder`  | `string`         | —       | Placeholder text       |
-| `defaultValue` | `string \| Date` | —       | Initial datetime value |
+| Option          | Type      | Default | Description                                                         |
+| --------------- | --------- | ------- | ------------------------------------------------------------------- |
+| `defaultValue`  | `string`  | —       | Initial datetime, `YYYY-MM-DDTHH:mm`                                |
+| `min`           | `string`  | —       | Earliest selectable datetime, `YYYY-MM-DDTHH:mm`                    |
+| `max`           | `string`  | —       | Latest selectable datetime, `YYYY-MM-DDTHH:mm`                      |
+| `step`          | `number`  | —       | Step in seconds                                                     |
+| `placeholder`   | `string`  | —       | Placeholder text                                                    |
+| `useController` | `boolean` | `false` | Render through react-hook-form's `Controller` instead of `register` |
 
 ### DateTime format
 
-DateTime values are stored as ISO 8601 strings with timezone information.
+DateTime values are stored as local `YYYY-MM-DDTHH:mm` strings (the native `datetime-local` format), with no timezone. A full ISO value with `Z` or an offset is converted to the viewer's local time when the field mounts. Use `submitTransform` if your API expects a UTC ISO string.
 
 ---
 
 ## TimePicker
 
-A time-only input field.
+A time-only input field (a native `type="time"` input). `FormFieldClass` has no `timePicker()` factory, so define it as a plain `FormField` object with `type: FormFieldType.TimePicker`:
 
 ```tsx
-FormFieldClass.timePicker('openingTime', {
-  label: 'Opening Time',
-  required: true,
-})
+import { FormField, FormFieldType } from '@nestledjs/forms'
+
+const openingTime: FormField = {
+  key: 'openingTime',
+  type: FormFieldType.TimePicker,
+  options: {
+    label: 'Opening Time',
+    required: true,
+  },
+}
 ```
 
 ### TimePicker-specific options
 
-| Option         | Type     | Default | Description        |
-| -------------- | -------- | ------- | ------------------ |
-| `placeholder`  | `string` | —       | Placeholder text   |
-| `defaultValue` | `string` | —       | Initial time value |
+TimePicker takes only the common field options. Its value is the input's `HH:mm` string, so set `defaultValue` in that format (for example `'09:00'`).
 
 ---
 
@@ -151,23 +161,31 @@ const fields = [
 ```tsx
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
 
-const fields = days.flatMap((day) => [
+const fields: FormField[] = days.flatMap((day): FormField[] => [
   FormFieldClass.checkbox(`${day.toLowerCase()}Enabled`, {
     label: day,
     defaultValue: true,
   }),
-  FormFieldClass.timePicker(`${day.toLowerCase()}Open`, {
-    label: `${day} Open`,
-    defaultValue: '09:00',
-    showWhen: (values) => values[`${day.toLowerCase()}Enabled`],
-    wrapperClassName: 'col-span-1',
-  }),
-  FormFieldClass.timePicker(`${day.toLowerCase()}Close`, {
-    label: `${day} Close`,
-    defaultValue: '17:00',
-    showWhen: (values) => values[`${day.toLowerCase()}Enabled`],
-    wrapperClassName: 'col-span-1',
-  }),
+  {
+    key: `${day.toLowerCase()}Open`,
+    type: FormFieldType.TimePicker,
+    options: {
+      label: `${day} Open`,
+      defaultValue: '09:00',
+      showWhen: (values) => values[`${day.toLowerCase()}Enabled`],
+      wrapperClassName: 'col-span-1',
+    },
+  },
+  {
+    key: `${day.toLowerCase()}Close`,
+    type: FormFieldType.TimePicker,
+    options: {
+      label: `${day} Close`,
+      defaultValue: '17:00',
+      showWhen: (values) => values[`${day.toLowerCase()}Enabled`],
+      wrapperClassName: 'col-span-1',
+    },
+  },
 ])
 ```
 
@@ -178,7 +196,7 @@ FormFieldClass.datePicker('deadline', {
   label: 'Deadline',
   showWhen: (values) => values.hasDeadline === true,
   requiredWhen: (values) => values.hasDeadline === true,
-  validate: (value) => {
+  validateWithForm: (value) => {
     if (new Date(value) < new Date()) {
       return 'Deadline must be in the future'
     }

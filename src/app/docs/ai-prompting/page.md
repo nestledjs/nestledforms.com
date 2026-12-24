@@ -94,7 +94,8 @@ Use wrapperClassName on each field for a multi-column grid layout:
 - Country: right column (col-span-1, select)
 
 All fields required. Add placeholder text to each field.
-The parent container should use a 2-column CSS grid.
+Make the Form itself the 2-column CSS grid by passing grid classes to its
+className prop (fields render as direct children of the <form>).
 Use FormFieldClass to define all fields in a `fields` array.
 ```
 
@@ -121,7 +122,7 @@ Fields:
 - Special requests (textArea)
   Only show when ticket type is VIP (use showWhen)
 
-Use Zod for form-level validation with a schema prop on the Form component.
+Use Zod 4 for form-level validation with a schema prop on the Form component.
 Use showWhen and requiredWhen for conditional logic.
 Type the form values interface.
 ```
@@ -149,9 +150,10 @@ Fields:
 
 Assume the app is already wrapped in ApolloProvider and in
 ApolloSearchProvider from '@nestledjs/forms/apollo'.
-Write the GraphQL query with a $search variable.
-Show how to configure the Apollo search select with:
-query, searchVariable, labelField, valueField, and debounceMs.
+Write the GraphQL query to accept an optional $input variable — searches
+refetch it with { input: { search, searchFields } }.
+Configure each Apollo search select with document, dataType,
+searchFields, and selectOptionsFunction (the 500ms debounce is built in).
 ```
 
 ---

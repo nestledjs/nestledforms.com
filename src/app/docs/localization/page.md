@@ -103,3 +103,24 @@ A per-field `errorMessages.required` always wins over `strings.requiredError`. U
   ]}
 />
 ```
+
+---
+
+## Validation messages
+
+`strings` covers the messages the library renders itself, not messages that come from your rules:
+
+- **Schema messages** come from the validator. Translate them in the schema, or override them per field with `errorMessages` keyed by the issue code (for Zod 4: `too_small`, `too_big`, `invalid_format`, `invalid_value`, `invalid_type`). See [Validation](/docs/validation#schema-validation).
+- **The email field's format message** ("Please enter a valid email address", added in 0.10.1) is overridden per field with `errorMessages.invalid_format`.
+- **The phone field's format message** ("Please enter a valid phone number") is replaced by giving the field your own `validate` function.
+
+```tsx
+FormFieldClass.email('email', {
+  label: 'E-mail',
+  required: true,
+  errorMessages: {
+    required: 'Veuillez saisir votre e-mail',
+    invalid_format: 'Adresse e-mail invalide',
+  },
+})
+```
