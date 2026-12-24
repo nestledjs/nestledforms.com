@@ -73,7 +73,7 @@ Navigation (left sidebar):
 **Content**:
 
 - **Prerequisites**:
-  - Node.js 20+ (template uses Node 22)
+  - Node.js 24.23+ (the template requires `>=24.23.0 <25`)
   - pnpm (`npm install -g pnpm`)
   - Git
   - Docker (required for PostgreSQL, Redis, Mailhog)
@@ -284,9 +284,9 @@ Navigation (left sidebar):
 - **Tech stack summary table**:
   | Layer | Technology |
   |---|---|
-  | Monorepo | Nx 22 |
-  | API | NestJS 11 |
-  | Database | Prisma 7 + PostgreSQL 15 |
+  | Monorepo | Nx 24.1 |
+  | API | NestJS 12 |
+  | Database | Prisma 7 + PostgreSQL 18 |
   | API Protocol | GraphQL (Apollo Server 5) |
   | Frontend | React 19 + React Router 7 |
   | Styling | Tailwind CSS 4 |
@@ -382,9 +382,9 @@ Document the full order as listed in the nestled README, with a note that this h
     - TWO_FACTOR_ENCRYPTION_KEY (if using 2FA)
   - Deploy
 - **Docker deployment** (manual):
-  - The Dockerfile at `.dev/Dockerfile` (Node 22-slim, pnpm)
+  - The Dockerfile at `.dev/Dockerfile` (Node 24.23-slim, pnpm)
   - Build: `docker build -f .dev/Dockerfile -t my-app .`
-  - Required services: PostgreSQL 15, Redis
+  - Required services: PostgreSQL 18, Redis
   - Environment variables (same as above)
 - **CI/CD with GitHub Actions**:
   - Explain the existing `.github/workflows/ci.yml`

@@ -26,8 +26,8 @@ FormFieldClass.markdownEditor('description', {
 | Option               | Type                                  | Default                                                  | Description                                          |
 | -------------------- | ------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
 | `placeholder`        | `string`                              | —                                                        | Placeholder text                                     |
-| `height`             | `number`                              | `300`                                                    | Editor height in pixels                              |
-| `maxLength`          | `number`                              | —                                                        | Maximum character count                              |
+| `height`             | `number`                              | `300`                                                    | Minimum editor height in pixels                      |
+| `maxLength`          | `number`                              | —                                                        | Maximum character count; shows a `count/max` counter |
 | `disabled`           | `boolean`                             | `false`                                                  | Disables the editor                                  |
 | `readOnly`           | `boolean`                             | `false`                                                  | Renders in read-only mode                            |
 | `readOnlyStyle`      | `'value' \| 'disabled'`               | `'value'`                                                | How read-only is displayed                           |
@@ -40,13 +40,13 @@ FormFieldClass.markdownEditor('description', {
 | `allowedImageTypes`  | `string[]`                            | `['image/png', 'image/jpeg', 'image/gif', 'image/webp']` | Accepted image types                                 |
 | `overlayContainer`   | `HTMLElement \| null`                 | —                                                        | Container for popups (fixes modal z-index conflicts) |
 | `popupZIndex`        | `number`                              | —                                                        | Z-index override for popups                          |
-| `plugins`            | `Plugin[]`                            | —                                                        | Custom MDXEditor plugins — replaces all defaults     |
+| `plugins`            | `any[]`                               | —                                                        | Custom MDXEditor plugins — replaces all defaults     |
 
 ### Features
 
 - **Heading picker**: Choose Normal, H1, H2, or H3 from the toolbar
 - **Rich text toolbar**: Bold, italic, underline, code, lists, links
-- **Dual output**: Stores both raw markdown and rendered HTML
+- **Dual output**: With `outputFormat: 'both'`, stores rendered HTML alongside the raw markdown
 - **Image upload**: Supports base64 or custom upload handlers
 - **Keyboard shortcuts**: Standard shortcuts (Ctrl+B for bold, etc.)
 - **Read-only mode**: Display content without editing
@@ -101,7 +101,7 @@ FormFieldClass.markdownEditor('content', {
 ```
 
 {% callout title="HTML output is sanitized" %}
-The `_html` output is HTML-escaped, and link/image URLs are filtered to safe schemes (`http`, `https`, and `mailto` only), so script injection through markdown content is blocked.
+The `_html` output is HTML-escaped, and link/image URLs are filtered to safe schemes (`http`, `https`, `mailto`, and scheme-less relative URLs only), so script injection through markdown content is blocked.
 {% /callout %}
 
 ### Custom plugins
@@ -173,9 +173,9 @@ FormFieldClass.content('instructions', {
 
 ### Content-specific options
 
-| Option    | Type                  | Default | Description            |
-| --------- | --------------------- | ------- | ---------------------- |
-| `content` | `string \| ReactNode` | —       | The content to display |
+| Option    | Type        | Default | Description                                             |
+| --------- | ----------- | ------- | ------------------------------------------------------- |
+| `content` | `ReactNode` | —       | The content to display — a string or any JSX (required) |
 
 ### Use cases
 
@@ -202,65 +202,63 @@ FormFieldClass.content('warning', {
 A fully custom field that renders your own React component while integrating with the form's state management and validation.
 
 ```tsx
-FormFieldClass.custom('colorPicker', {
+FormFieldClass.custom<string>('colorPicker', {
   label: 'Brand Color',
-  component: ({ value, onChange, error }) => (
-    <div>
-      <input
-        type="color"
-        value={value || '#000000'}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {error && <span className="text-red-500">{error}</span>}
-    </div>
+  customField: ({ value, onChange }) => (
+    <input
+      type="color"
+      value={value || '#000000'}
+      onChange={(e) => onChange(e.target.value)}
+    />
   ),
-  validate: (value) => value !== '#000000' || 'Please choose a color',
+  validateWithForm: (value) => value !== '#000000' || 'Please choose a color',
 })
 ```
 
 ### Custom-specific options
 
-| Option      | Type                     | Default | Description            |
-| ----------- | ------------------------ | ------- | ---------------------- |
-| `component` | `(props) => JSX.Element` | —       | Custom React component |
+| Option        | Type                                              | Default | Description                       |
+| ------------- | ------------------------------------------------- | ------- | --------------------------------- |
+| `customField` | `(props: CustomFieldRenderProps<T>) => ReactNode` | —       | Renders your component (required) |
 
-### Component props
+### Render props
 
-Your custom component receives:
+Your `customField` function receives:
 
-| Prop       | Type                  | Description                    |
-| ---------- | --------------------- | ------------------------------ |
-| `value`    | `any`                 | Current field value            |
-| `onChange` | `(value) => void`     | Update the field value         |
-| `error`    | `string \| undefined` | Current validation error       |
-| `disabled` | `boolean`             | Whether the field is disabled  |
-| `readOnly` | `boolean`             | Whether the field is read-only |
+| Prop       | Type                 | Description                                                |
+| ---------- | -------------------- | ---------------------------------------------------------- |
+| `value`    | `T`                  | Current field value (falls back to `defaultValue`)         |
+| `onChange` | `(value: T) => void` | Update the field value; marks it dirty and re-validates it |
+| `field`    | `FormField`          | The field definition, including its `options`              |
+
+`value` is reactive: it updates after `onChange`, `setValue` and `reset`. The field's label and validation error are rendered around your component by the form, so you don't need to render them yourself; to read the error inside the component, use the `useFieldError(key)` hook. Read `field.options.disabled` if your component should honour the disabled state. In read-only mode the form doesn't call `customField` — it shows the value as text (JSON for objects), or as a disabled text input with `readOnlyStyle: 'disabled'`.
 
 ### Advanced custom field
 
 ```tsx
-FormFieldClass.custom('fileUpload', {
+FormFieldClass.custom<File | null>('fileUpload', {
   label: 'Upload Document',
   required: true,
-  component: ({ value, onChange, error, disabled }) => (
+  customField: ({ value, onChange, field }) => (
     <div className="rounded-lg border-2 border-dashed p-6 text-center">
       {value ? (
         <div>
           <p>{value.name}</p>
-          <button onClick={() => onChange(null)}>Remove</button>
+          <button type="button" onClick={() => onChange(null)}>
+            Remove
+          </button>
         </div>
       ) : (
         <input
           type="file"
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.files?.[0])}
+          disabled={field.options.disabled}
+          onChange={(e) => onChange(e.target.files?.[0] ?? null)}
           accept=".pdf,.doc,.docx"
         />
       )}
-      {error && <p className="mt-2 text-red-500">{error}</p>}
     </div>
   ),
-  validate: (value) => value != null || 'Please upload a document',
+  validateWithForm: (value) => value != null || 'Please upload a document',
 })
 ```
 
@@ -272,19 +270,28 @@ An action button within the form. Useful for adding buttons that perform actions
 
 ```tsx
 FormFieldClass.button('addItem', {
-  label: 'Add Line Item',
+  text: 'Add Line Item',
   onClick: () => {
     // Add a new item to the form
   },
 })
 ```
 
+The button's caption comes from `text`. `FormFieldClass.button()` drops `label`, so a button given only a `label` renders as "Button".
+
 ### Button-specific options
 
-| Option    | Type         | Default | Description          |
-| --------- | ------------ | ------- | -------------------- |
-| `onClick` | `() => void` | —       | Click handler        |
-| `variant` | `string`     | —       | Button style variant |
+| Option      | Type                                   | Default     | Description                                             |
+| ----------- | -------------------------------------- | ----------- | ------------------------------------------------------- |
+| `text`      | `string`                               | `'Button'`  | Button caption                                          |
+| `onClick`   | `() => void \| Promise<void>`          | —           | Click handler (not called while the button is disabled) |
+| `variant`   | `'primary' \| 'secondary' \| 'danger'` | `'primary'` | Button style variant                                    |
+| `type`      | `'button' \| 'submit' \| 'reset'`      | `'button'`  | HTML button type                                        |
+| `loading`   | `boolean`                              | `false`     | Show the loading state                                  |
+| `fullWidth` | `boolean`                              | —           | Stretch the button to the full width                    |
+| `className` | `string`                               | —           | Extra classes for the button                            |
+
+A `type: 'submit'` button is disabled and shows its loading state automatically while the form is submitting.
 
 ### Use cases
 
@@ -292,11 +299,12 @@ FormFieldClass.button('addItem', {
 const fields = [
   // ... other fields
   FormFieldClass.button('preview', {
-    label: 'Preview',
+    text: 'Preview',
     onClick: () => setShowPreview(true),
   }),
   FormFieldClass.button('reset', {
-    label: 'Reset to Defaults',
+    text: 'Reset to Defaults',
+    variant: 'secondary',
     onClick: () => resetForm(),
   }),
 ]
@@ -353,7 +361,7 @@ FormFieldClass.markdownEditor('article', {
   label: 'Article Body',
   required: true,
   maxLength: 10000,
-  validate: (value) => {
+  validateWithForm: (value) => {
     if (!value || value.length < 100) {
       return 'Article must be at least 100 characters'
     }

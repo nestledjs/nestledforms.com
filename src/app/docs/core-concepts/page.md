@@ -172,13 +172,18 @@ The `Form` component is the top-level wrapper for all fields. It manages form st
 ```tsx
 interface FormProps<T> {
   id: string // Unique form identifier
-  fields?: FormField[] // Declarative field definitions
-  submit: (values: T) => void // Submit handler
-  initialValues?: Partial<T> // Pre-fill form values
+  fields?: (FormField | null)[] // Declarative field definitions
+  submit: (values: T) => void | Promise<unknown> // Submit handler
+  defaultValues?: DefaultValues<T> // Pre-fill form values (react-hook-form)
+  className?: string // Class on the <form> element
   readOnly?: boolean // Make all fields read-only
-  theme?: FormTheme // Custom theme
-  validateOnBlur?: boolean // Validate fields on blur
-  validateOnChange?: boolean // Validate fields on change
+  readOnlyStyle?: 'value' | 'disabled' // How read-only fields render
+  theme?: Partial<FormTheme> // Theme overrides, layered over tailwindTheme
+  labelDisplay?: 'all' | 'default' | 'none' // Label visibility
+  strings?: Partial<FormStrings> // Localized UI strings
+  schema?: FormSchema // Form-level schema (Zod or any Standard Schema)
+  validationGroup?: string // Validate only this group
+  validationGroups?: string[] // All groups in the form
   children?: React.ReactNode // Child elements (buttons, imperative fields)
 }
 ```
@@ -189,11 +194,10 @@ interface FormProps<T> {
 <Form<InvoiceFormValues>
   id="invoice-form"
   fields={invoiceFields}
-  initialValues={{ currency: 'USD', status: 'DRAFT' }}
+  defaultValues={{ currency: 'USD', status: 'DRAFT' }}
   submit={handleSubmit}
   readOnly={isViewMode}
   theme={customTheme}
-  validateOnBlur
 >
   <div className="flex gap-4">
     <button type="submit">Save Invoice</button>
@@ -208,13 +212,14 @@ interface FormProps<T> {
 
 ## Form context
 
-Inside a `Form`, any child component can access form state through the `useFormContext` hook.
+Inside a `Form`, any child component can access form state through the `useFormContext` hook. It returns react-hook-form's `useForm` result (`UseFormReturn`), so everything react-hook-form documents is available.
 
 ```tsx
 import { useFormContext } from '@nestledjs/forms'
 
 function SubmitButton() {
-  const { formValues, errors, isSubmitting } = useFormContext()
+  const { formState } = useFormContext()
+  const { isSubmitting, errors } = formState
 
   return (
     <button
@@ -227,16 +232,19 @@ function SubmitButton() {
 }
 ```
 
-The context provides:
+Commonly used members:
 
-| Property       | Type                   | Description                        |
-| -------------- | ---------------------- | ---------------------------------- |
-| `formValues`   | `object`               | Current values of all fields       |
-| `errors`       | `object`               | Current validation errors          |
-| `isSubmitting` | `boolean`              | Whether the form is submitting     |
-| `setValue`     | `(key, value) => void` | Programmatically set a field value |
-| `setError`     | `(key, error) => void` | Programmatically set a field error |
-| `reset`        | `() => void`           | Reset form to initial values       |
+| Property    | Description                                            |
+| ----------- | ------------------------------------------------------ |
+| `formState` | `errors`, `isSubmitting`, `isDirty` and the rest       |
+| `getValues` | Snapshot of the current values (not reactive)          |
+| `setValue`  | Programmatically set a field value                     |
+| `setError`  | Set a field error: `setError(name, { type, message })` |
+| `reset`     | Reset the form to its default values, or to new values |
+| `trigger`   | Run validation for some or all fields                  |
+| `control`   | Pass to `useWatch` to subscribe to values              |
+
+To read one field's error in a custom component, use `useFieldError(name)`: it subscribes to that field alone, works with dotted keys, and works under your own `FormContext.Provider`.
 
 ---
 
@@ -289,7 +297,7 @@ Access form configuration through `useFormConfig`:
 import { useFormConfig } from '@nestledjs/forms'
 
 function CustomField() {
-  const { readOnly, validateOnBlur } = useFormConfig()
+  const { labelDisplay, strings } = useFormConfig()
   // ...
 }
 ```
@@ -305,7 +313,7 @@ import { useFormTheme } from '@nestledjs/forms'
 
 function CustomField() {
   const theme = useFormTheme()
-  return <input className={theme.input} />
+  return <input className={theme.textField.input} />
 }
 ```
 

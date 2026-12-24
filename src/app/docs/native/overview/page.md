@@ -140,17 +140,18 @@ function SaveButton() {
 
 Install these packages based on which field types you use:
 
-| Dependency                               | Required for                                | Install                                              |
-| ---------------------------------------- | ------------------------------------------- | ---------------------------------------------------- |
-| `expo-checkbox`                          | Checkbox, CustomCheckbox, CheckboxGroup     | `npx expo install expo-checkbox`                     |
-| `react-native-element-dropdown`          | Select, MultiSelect, SearchSelect           | `npm install react-native-element-dropdown`          |
-| `@react-native-community/datetimepicker` | DatePicker, DateTimePicker, TimePicker      | `npm install @react-native-community/datetimepicker` |
-| `react-native-phone-number-input`        | Phone                                       | `npm install react-native-phone-number-input`        |
-| `react-native-markdown-display`          | MarkdownEditor (display mode)               | `npm install react-native-markdown-display`          |
-| `@apollo/client`                         | SearchSelectApollo, SearchSelectMultiApollo | `npm install @apollo/client graphql`                 |
+| Dependency                                 | Required for                                                          | Install                                                   |
+| ------------------------------------------ | --------------------------------------------------------------------- | --------------------------------------------------------- |
+| `expo-checkbox`                            | Checkbox, CheckboxGroup (falls back to a built-in control without it) | `npx expo install expo-checkbox`                          |
+| `react-native-element-dropdown`            | Select, MultiSelect, SearchSelect                                     | `npx expo install react-native-element-dropdown`          |
+| `@react-native-community/datetimepicker`   | DatePicker, DateTimePicker, TimePicker                                | `npx expo install @react-native-community/datetimepicker` |
+| `@ronradtke/react-native-markdown-display` | MarkdownEditor (preview)                                              | `npm install @ronradtke/react-native-markdown-display`    |
+| `@apollo/client`                           | SearchSelectApollo, SearchSelectMultiApollo                           | `npm install @apollo/client graphql`                      |
+
+The required peers are `react`, `react-native` (`>=0.72.0`), `react-hook-form`, `zod` (install 4.6.6 or later) and `dayjs`; see [Installation](/docs/installation#react-native-forms-nestledjs-forms-native).
 
 {% callout title="Only install what you need" %}
-All native dependencies are optional peer dependencies. Only install the ones for field types you actually use. The library will warn you at runtime if a required dependency is missing.
+These native dependencies are optional peer dependencies. Only install the ones for field types you actually use. Select and date/time fields render a message asking you to install their dependency when it's missing; checkboxes fall back to a built-in control.
 {% /callout %}
 
 For Apollo search selects, also wrap your app with `<ApolloSearchProvider>` from `@nestledjs/forms-native/apollo`, placed inside your `<ApolloProvider>`. Native Apollo search fields are now fully functional, including server-side search — earlier releases shipped non-working stubs. See [Apollo integration](/docs/apollo-integration) for details.
@@ -161,17 +162,17 @@ For Apollo search selects, also wrap your app with `<ApolloSearchProvider>` from
 
 All 24+ field types from the web library are available on native:
 
-| Category           | Fields                                      | Native dependency                                        |
-| ------------------ | ------------------------------------------- | -------------------------------------------------------- |
-| **Text**           | text, textArea, email, password, url, phone | None (phone needs `react-native-phone-number-input`)     |
-| **Numeric**        | number, currency                            | None                                                     |
-| **Selection**      | select, multiSelect, enumSelect             | `react-native-element-dropdown`                          |
-| **Radio/Checkbox** | radio, checkboxGroup                        | `expo-checkbox`                                          |
-| **Search**         | searchSelect, searchSelectMulti             | `react-native-element-dropdown`                          |
-| **Search Apollo**  | searchSelectApollo, searchSelectMultiApollo | `react-native-element-dropdown` + `@apollo/client`       |
-| **Boolean**        | checkbox, switch, customCheckbox            | `expo-checkbox` (checkbox/customCheckbox), None (switch) |
-| **Date/Time**      | datePicker, dateTimePicker, timePicker      | `@react-native-community/datetimepicker`                 |
-| **Rich**           | markdownEditor, content, custom, button     | `react-native-markdown-display` (markdown)               |
+| Category           | Fields                                      | Native dependency                                    |
+| ------------------ | ------------------------------------------- | ---------------------------------------------------- |
+| **Text**           | text, textArea, email, password, url, phone | None                                                 |
+| **Numeric**        | number, currency                            | None                                                 |
+| **Selection**      | select, multiSelect, enumSelect             | `react-native-element-dropdown`                      |
+| **Radio/Checkbox** | radio, checkboxGroup                        | `expo-checkbox`                                      |
+| **Search**         | searchSelect, searchSelectMulti             | `react-native-element-dropdown`                      |
+| **Search Apollo**  | searchSelectApollo, searchSelectMultiApollo | `react-native-element-dropdown` + `@apollo/client`   |
+| **Boolean**        | checkbox, switch, customCheckbox            | `expo-checkbox` (checkbox, optional), None (others)  |
+| **Date/Time**      | datePicker, dateTimePicker, timePicker      | `@react-native-community/datetimepicker`             |
+| **Rich**           | markdownEditor, content, custom, button     | `@ronradtke/react-native-markdown-display` (preview) |
 
 ---
 
@@ -183,15 +184,20 @@ The same hooks work on native:
 import {
   useFormContext,
   useFormConfig,
-  useFormTheme,
+  useFormValue,
+  useFormValues,
+  useFieldError,
+  useNativeTheme,
 } from '@nestledjs/forms-native'
 ```
+
+`useNativeTheme()` returns the resolved native theme; `useFormTheme()` is also re-exported from `@nestledjs/forms-core`, but it returns the web class-name theme, which native fields don't use.
 
 ---
 
 ## Validation
 
-The entire validation system is shared via `forms-core`. Validation functions, Zod schemas, cross-field validation, validation groups, and async validation all work identically on native.
+The entire validation system is shared via `forms-core`. Validation functions, schemas (Zod or any Standard Schema validator, on a field or on `NativeForm`), cross-field validation, validation groups, and async validation all work identically on native. The built-in email and phone format checks are web-only: on native, add a `schema` such as `z.email()` if you need one.
 
 ```tsx
 FormFieldClass.email('email', {

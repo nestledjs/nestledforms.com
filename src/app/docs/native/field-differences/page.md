@@ -82,11 +82,7 @@ npm install @react-native-community/datetimepicker
 
 ## Phone input
 
-Web renders a custom phone input with country code selector. Native uses `react-native-phone-number-input`.
-
-```shell
-npm install react-native-phone-number-input
-```
+Web renders a phone input that checks the number's format, with an optional country selector (`showCountrySelect`). Native renders a plain text input with the phone keypad: `showCountrySelect` is not supported and there is no built-in format check. For a country picker on native, use a `custom` field wrapping a phone input library of your choice.
 
 ---
 
@@ -94,10 +90,10 @@ npm install react-native-phone-number-input
 
 The markdown editor behaves differently on each platform:
 
-| Platform   | Behavior                                                                 |
-| ---------- | ------------------------------------------------------------------------ |
-| **Web**    | Full MDX Editor with toolbar, live preview, and image upload             |
-| **Native** | Text input for markdown with `react-native-markdown-display` for preview |
+| Platform   | Behavior                                                                                                 |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| **Web**    | Full MDX Editor with toolbar, live preview, and image upload                                             |
+| **Native** | Text input for markdown with a small toolbar, and `@ronradtke/react-native-markdown-display` for preview |
 
 The web markdown editor is significantly more feature-rich. On native, consider using a `textArea` field for simple rich text needs.
 
@@ -107,85 +103,107 @@ The web markdown editor is significantly more feature-rich. On native, consider 
 
 ### Web theme
 
-The web theme (`tailwindTheme`) uses Tailwind CSS class strings:
+The web theme (`tailwindTheme`) uses Tailwind CSS class strings, grouped by section:
 
 ```tsx
 const tailwindTheme = {
-  input:
-    'border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-sky-500',
-  label: 'block text-sm font-medium text-gray-700 mb-1',
-  error: 'text-red-500 text-sm mt-1',
+  global: {
+    input:
+      'border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-sky-300 focus:border-sky-300',
+    error: '!border-red-600 !focus:border-red-600',
+    // ...
+  },
+  label: {
+    base: 'block text-sm font-medium text-gray-700 mb-1',
+    requiredIndicator: 'text-red-500 ml-1',
+  },
+  textField: {
+    input: 'block w-full px-3 py-2 sm:text-sm min-h-[2.5rem]',
+    // ...
+  },
   // ...
 }
 ```
 
 ### Native theme
 
-The native theme (`NativeTheme`) uses React Native `StyleSheet` objects:
+The native theme (`defaultNativeTheme`, typed `NativeTheme`) uses the same kind of sections, each built with `StyleSheet.create`:
 
 ```tsx
-const NativeTheme = {
-  input: {
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#374151',
-    marginBottom: 4,
-  },
-  error: {
-    color: '#EF4444',
-    fontSize: 12,
-    marginTop: 4,
-  },
-  // ...
+const defaultNativeTheme = {
+  global: StyleSheet.create({
+    input: {
+      borderWidth: 1,
+      borderColor: '#d1d5db',
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 16,
+      color: '#111827',
+      backgroundColor: '#ffffff',
+    },
+    // ...
+  }),
+  label: StyleSheet.create({
+    base: {
+      fontSize: 14,
+      fontWeight: '500',
+      color: '#374151',
+      marginBottom: 4,
+    },
+    requiredIndicator: { color: '#dc2626', fontSize: 14 },
+  }),
+  // textField, emailField, selectField, ...
 }
 ```
 
 ### Custom native themes
 
-```tsx
-import { NativeForm, createCustomTheme } from '@nestledjs/forms-native'
+Pass overrides with the `nativeTheme` prop. Each style you provide is merged over the default style with the same section and key:
 
-const myTheme = createCustomTheme({
-  input: {
-    borderColor: '#6366F1',
-    borderRadius: 12,
+```tsx
+import { NativeForm } from '@nestledjs/forms-native'
+
+const myTheme = {
+  textField: {
+    input: {
+      borderColor: '#6366F1',
+      borderRadius: 12,
+    },
   },
   label: {
-    color: '#1E1B4B',
-    fontWeight: '600',
+    base: {
+      color: '#1E1B4B',
+      fontWeight: '600',
+    },
   },
-})
+}
 
-<NativeForm id="form" fields={fields} submit={save} theme={myTheme} />
+<NativeForm id="form" fields={fields} submit={save} nativeTheme={myTheme} />
 ```
+
+`createFinalNativeTheme(overrides)` returns the resolved theme, and `useNativeTheme()` reads it inside custom components.
 
 ---
 
 ## Feature parity table
 
-| Feature                     | Web               | Native           |
-| --------------------------- | ----------------- | ---------------- |
-| All 24+ field types         | Yes               | Yes              |
-| Declarative API             | Yes               | Yes              |
-| Imperative API              | Yes               | Yes              |
-| Conditional logic           | Yes               | Yes              |
-| Validation (sync/async/Zod) | Yes               | Yes              |
-| Cross-field validation      | Yes               | Yes              |
-| Validation groups           | Yes               | Yes              |
-| Read-only mode              | Yes               | Yes              |
-| Custom themes               | Yes (CSS classes) | Yes (StyleSheet) |
-| Apollo search selects       | Yes               | Yes              |
-| Markdown editor (full)      | Yes               | Limited          |
-| Custom field components     | Yes               | Yes              |
-| Form context hooks          | Yes               | Yes              |
-| submitTransform             | Yes               | Yes              |
+| Feature                        | Web               | Native           |
+| ------------------------------ | ----------------- | ---------------- |
+| All 24+ field types            | Yes               | Yes              |
+| Declarative API                | Yes               | Yes              |
+| Imperative API                 | Yes               | Yes              |
+| Conditional logic              | Yes               | Yes              |
+| Validation (sync/async/schema) | Yes               | Yes              |
+| Cross-field validation         | Yes               | Yes              |
+| Validation groups              | Yes               | Yes              |
+| Read-only mode                 | Yes               | Yes              |
+| Custom themes                  | Yes (CSS classes) | Yes (StyleSheet) |
+| Apollo search selects          | Yes               | Yes              |
+| Markdown editor (full)         | Yes               | Limited          |
+| Custom field components        | Yes               | Yes              |
+| Form context hooks             | Yes               | Yes              |
+| submitTransform                | Yes               | Yes              |
 
 ---
 

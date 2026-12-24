@@ -63,18 +63,18 @@ const fields = [
   }),
   FormFieldClass.email('contactEmail', {
     label: 'Email Address',
-    required: true,
     showWhen: (values) => values.contactMethod === 'email',
+    requiredWhen: (values) => values.contactMethod === 'email',
   }),
   FormFieldClass.phone('contactPhone', {
     label: 'Phone Number',
-    required: true,
     showWhen: (values) => values.contactMethod === 'phone',
+    requiredWhen: (values) => values.contactMethod === 'phone',
   }),
   FormFieldClass.text('mailingAddress', {
     label: 'Mailing Address',
-    required: true,
     showWhen: (values) => values.contactMethod === 'mail',
+    requiredWhen: (values) => values.contactMethod === 'mail',
   }),
 ]
 ```
@@ -82,6 +82,10 @@ const fields = [
 ### Hidden field values
 
 When a field is hidden via `showWhen`, its value is still preserved in the form state. On submission, hidden field values are included unless you handle this in your `submit` handler.
+
+{% callout type="warning" title="Hiding a field doesn't skip its validation" %}
+`showWhen` only controls rendering. A hidden field's validation still runs, so a field with a static `required: true` blocks submission while it's hidden. Pair `showWhen` with `requiredWhen` using the same condition (as above), or add a matching `validateWhen` to skip the field's other validation while it's hidden.
+{% /callout %}
 
 ---
 
@@ -127,13 +131,15 @@ FormFieldClass.text('promoCode', {
 ### Disable based on checkbox
 
 ```tsx
-FormFieldClass.switch('useCustomAddress', {
-  label: 'Use custom shipping address',
-}),
-FormFieldClass.text('shippingAddress', {
-  label: 'Shipping Address',
-  disabledWhen: (values) => !values.useCustomAddress,
-}),
+const fields = [
+  FormFieldClass.switch('useCustomAddress', {
+    label: 'Use custom shipping address',
+  }),
+  FormFieldClass.text('shippingAddress', {
+    label: 'Shipping Address',
+    disabledWhen: (values) => !values.useCustomAddress,
+  }),
+]
 ```
 
 ---
@@ -160,20 +166,25 @@ This is different from `requiredWhen` — `validateWhen` controls all validation
 ### Registration form with role-based fields
 
 ```tsx
-const registrationFields = [
+const registrationFields: FormField[] = [
   FormFieldClass.text('name', { label: 'Full Name', required: true }),
   FormFieldClass.email('email', { label: 'Email', required: true }),
   FormFieldClass.password('password', { label: 'Password', required: true }),
 
-  FormFieldClass.radio('role', {
-    label: 'Account Type',
-    radioOptions: [
-      { value: 'individual', label: 'Individual' },
-      { value: 'business', label: 'Business' },
-      { value: 'nonprofit', label: 'Nonprofit' },
-    ],
-    defaultValue: 'individual',
-  }),
+  // There's no radio() factory — define radio fields as plain objects
+  {
+    key: 'role',
+    type: FormFieldType.Radio,
+    options: {
+      label: 'Account Type',
+      radioOptions: [
+        { key: 'individual', value: 'individual', label: 'Individual' },
+        { key: 'business', value: 'business', label: 'Business' },
+        { key: 'nonprofit', value: 'nonprofit', label: 'Nonprofit' },
+      ],
+      defaultValue: 'individual',
+    },
+  },
 
   // Business-only fields
   FormFieldClass.text('companyName', {
@@ -236,17 +247,21 @@ const shippingFields = [
 ### Progressive disclosure
 
 ```tsx
-const surveyFields = [
-  FormFieldClass.radio('satisfaction', {
-    label: 'How satisfied are you?',
-    radioOptions: [
-      { value: '5', label: 'Very satisfied' },
-      { value: '4', label: 'Satisfied' },
-      { value: '3', label: 'Neutral' },
-      { value: '2', label: 'Dissatisfied' },
-      { value: '1', label: 'Very dissatisfied' },
-    ],
-  }),
+const surveyFields: FormField[] = [
+  {
+    key: 'satisfaction',
+    type: FormFieldType.Radio,
+    options: {
+      label: 'How satisfied are you?',
+      radioOptions: [
+        { key: '5', value: '5', label: 'Very satisfied' },
+        { key: '4', value: '4', label: 'Satisfied' },
+        { key: '3', value: '3', label: 'Neutral' },
+        { key: '2', value: '2', label: 'Dissatisfied' },
+        { key: '1', value: '1', label: 'Very dissatisfied' },
+      ],
+    },
+  },
   FormFieldClass.textArea('feedback', {
     label: 'What could we improve?',
     showWhen: (v) => v.satisfaction && parseInt(v.satisfaction) <= 3,

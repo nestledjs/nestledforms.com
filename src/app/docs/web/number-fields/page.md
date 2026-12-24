@@ -27,12 +27,12 @@ FormFieldClass.number('quantity', {
 
 ### Number-specific options
 
-| Option        | Type     | Default | Description                         |
-| ------------- | -------- | ------- | ----------------------------------- |
-| `min`         | `number` | —       | Minimum allowed value               |
-| `max`         | `number` | —       | Maximum allowed value               |
-| `step`        | `number` | `1`     | Increment step for up/down controls |
-| `placeholder` | `string` | —       | Placeholder text                    |
+| Option        | Type     | Default | Description                                               |
+| ------------- | -------- | ------- | --------------------------------------------------------- |
+| `min`         | `number` | —       | Minimum allowed value                                     |
+| `max`         | `number` | —       | Maximum allowed value                                     |
+| `step`        | `number` | —       | Increment step for up/down controls (browser default `1`) |
+| `placeholder` | `string` | —       | Placeholder text                                          |
 
 ### Decimal numbers
 
@@ -76,31 +76,34 @@ FormFieldClass.currency('price', {
 
 ### Currency-specific options
 
-| Option        | Type     | Default | Description            |
-| ------------- | -------- | ------- | ---------------------- |
-| `currency`    | `string` | `'USD'` | ISO 4217 currency code |
-| `min`         | `number` | —       | Minimum allowed value  |
-| `max`         | `number` | —       | Maximum allowed value  |
-| `placeholder` | `string` | —       | Placeholder text       |
+| Option                | Type                       | Default | Description                                                                                       |
+| --------------------- | -------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `currency`            | `CurrencyCode \| 'custom'` | `'USD'` | ISO 4217 currency code, or `'custom'` to use `customCurrency`                                     |
+| `customCurrency`      | `Partial<CurrencyConfig>`  | —       | Symbol, position, decimals and separators, merged over the USD defaults when `currency: 'custom'` |
+| `showCurrencyCode`    | `boolean`                  | `false` | Show the currency code (e.g. `USD`) next to the symbol                                            |
+| `hideSymbolWhenEmpty` | `boolean`                  | `true`  | Hide the currency symbol until the field has a value                                              |
+| `placeholder`         | `string`                   | —       | Placeholder text                                                                                  |
+
+The input's `step` comes from the currency's decimal places (e.g. `0.01` for USD, `1` for JPY). An unknown currency code falls back to USD.
 
 ### Supported currencies
 
-The currency field supports 30+ currencies with proper symbol and formatting:
+The currency field supports 32 currencies with proper symbol and formatting:
 
 | Code  | Symbol | Name              |
 | ----- | ------ | ----------------- |
 | `USD` | $      | US Dollar         |
-| `EUR` | E      | Euro              |
+| `EUR` | €      | Euro              |
 | `GBP` | £      | British Pound     |
 | `JPY` | ¥      | Japanese Yen      |
 | `AUD` | A$     | Australian Dollar |
 | `CAD` | C$     | Canadian Dollar   |
 | `CHF` | CHF    | Swiss Franc       |
 | `CNY` | ¥      | Chinese Yuan      |
-| `INR` | R      | Indian Rupee      |
+| `INR` | ₹      | Indian Rupee      |
 | `BRL` | R$     | Brazilian Real    |
 
-And many more — see the full list in the forms-core currency utilities.
+The rest are `SEK`, `NOK`, `DKK`, `PLN`, `CZK`, `HUF`, `RON`, `BGN`, `HRK`, `RUB`, `TRY`, `MXN`, `KRW`, `SGD`, `HKD`, `NZD`, `ZAR`, `THB`, `MYR`, `IDR`, `PHP` and `VND` — see `CURRENCY_CONFIGS` in the forms-core currency utilities for their symbols and formatting.
 
 ### Dynamic currency selection
 
@@ -110,7 +113,7 @@ const fields = [
     label: 'Currency',
     options: [
       { value: 'USD', label: 'US Dollar ($)' },
-      { value: 'EUR', label: 'Euro (E)' },
+      { value: 'EUR', label: 'Euro (€)' },
       { value: 'GBP', label: 'British Pound (£)' },
     ],
     defaultValue: 'USD',

@@ -13,31 +13,35 @@ Get Nestled Forms installed and running in your React or React Native project. {
 
 ### Prerequisites
 
-- React 18+ or React 19
-- Node.js 18+
+- React 18+ or React 19 (`react` and `react-dom` peer range `>=18.0.0`)
 - A package manager (npm, pnpm, or yarn)
 
 ### Install
 
+Install the package together with its peer dependencies, so your app and the form packages share one copy of each:
+
 ```shell
-npm install @nestledjs/forms
+npm install @nestledjs/forms react react-dom react-hook-form zod@^4.6.6 dayjs
 # or
-pnpm add @nestledjs/forms
-# or
-yarn add @nestledjs/forms
+pnpm add @nestledjs/forms react react-dom react-hook-form zod@^4.6.6 dayjs
 ```
 
 ### Peer dependencies
 
-The following packages are required peer dependencies:
+| Peer                 | Range                | Required                                         |
+| -------------------- | -------------------- | ------------------------------------------------ |
+| `react`, `react-dom` | `>=18.0.0`           | Yes                                              |
+| `react-hook-form`    | `^7.0.0`             | Yes                                              |
+| `zod`                | `^3.0.0 \|\| ^4.0.0` | Yes — see below                                  |
+| `dayjs`              | `^1.11.0`            | Yes (date formatting in `@nestledjs/forms-core`) |
+| `@mdxeditor/editor`  | `^3.39.1`            | Only for the markdown editor field               |
+| `@apollo/client`     | `^3.0.0 \|\| ^4.0.0` | Only for `@nestledjs/forms/apollo`               |
 
-```shell
-npm install react react-hook-form zod @hookform/resolvers
-```
+{% callout type="warning" title="Which Zod" %}
+Both Zod majors are accepted, but install **Zod 4.6.6 or later**. Zod 3 still works, but it is no longer tested in CI and is discouraged: every Zod release below 4.6.6, all of Zod 3 included, is affected by advisory [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5), and no Zod 3 release is patched. `zod` is required even if you validate with Valibot, ArkType or nothing at all, because the packages' types refer to it.
+{% /callout %}
 
-With pnpm or npm v7+, peer dependencies are installed automatically when you add `@nestledjs/forms`. On npm v6 or Yarn v1, install them explicitly with the command above.
-
-If you're using features like the markdown editor or Apollo search selects, install their optional dependencies as needed.
+`@hookform/resolvers` is not needed: the form-level resolver is built in. If you are upgrading from 0.9, see the [0.10.0 migration steps](/docs/changelog#migration-from-0-9-x).
 
 ### Basic setup
 
@@ -61,7 +65,7 @@ export function MyForm() {
 
 ### Subpath exports
 
-Optional features live behind subpath exports so the main bundle stays small (~114 KB, down from 414 KB):
+Optional features live behind subpath exports so the main bundle stays small (the 0.8.0 split took it from ~414 KB to ~114 KB, and 0.10.0 trimmed `index.js` to about 89 KB):
 
 | Subpath                     | Exports                                        | Purpose                                    |
 | --------------------------- | ---------------------------------------------- | ------------------------------------------ |
@@ -125,44 +129,41 @@ The main `@nestledjs/forms` bundle never imports `@apollo/client` — only the `
 ### Install
 
 ```shell
-npm install @nestledjs/forms-native
+npm install @nestledjs/forms-native react react-native react-hook-form zod@^4.6.6 dayjs
 # or
-pnpm add @nestledjs/forms-native
+pnpm add @nestledjs/forms-native react react-native react-hook-form zod@^4.6.6 dayjs
+# or, in an Expo app (picks native module versions that match your SDK)
+npx expo install @nestledjs/forms-native react-hook-form zod dayjs
 ```
+
+With `expo install`, check that the resolved `zod` is 4.6.6 or later.
 
 ### Peer dependencies
 
-The following packages are required peer dependencies:
-
-```shell
-npm install react react-native react-hook-form zod @hookform/resolvers
-```
-
-With pnpm or npm v7+, peer dependencies are installed automatically when you add `@nestledjs/forms-native`. On npm v6 or Yarn v1, install them explicitly with the command above.
+The required peers are `react` (`>=18.0.0`), `react-native` (`>=0.72.0`), `react-hook-form` (`^7.0.0`), `zod` (`^3.0.0 || ^4.0.0`, install 4.6.6 or later) and `dayjs` (`^1.11.0`). `@hookform/resolvers` is not needed.
 
 ### Optional native dependencies
 
 Install these based on which field types you need:
 
 ```shell
-# For checkbox fields
+# For checkbox fields (optional: they fall back to a built-in control without it)
 npx expo install expo-checkbox
 
-# For dropdown/select fields
-npm install react-native-element-dropdown
+# For select and search-select fields
+npx expo install react-native-element-dropdown
 
-# For date/time pickers
-npm install @react-native-community/datetimepicker
+# For date, time and date-time pickers
+npx expo install @react-native-community/datetimepicker
 
-# For phone number input
-npm install react-native-phone-number-input
-
-# For markdown display
-npm install react-native-markdown-display
+# For the markdown field's preview
+npm install @ronradtke/react-native-markdown-display
 
 # For Apollo GraphQL search selects
 npm install @apollo/client graphql
 ```
+
+The phone field needs no extra package on native: it is a text input with the phone keypad.
 
 For Apollo search selects, also wrap your app with `<ApolloSearchProvider>` from `@nestledjs/forms-native/apollo` (inside your `<ApolloProvider>`), the same as on web.
 

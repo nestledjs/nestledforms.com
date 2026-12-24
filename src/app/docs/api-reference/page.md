@@ -17,17 +17,24 @@ Complete reference for all exports from `@nestledjs/forms`, `@nestledjs/forms-na
 import { Form } from '@nestledjs/forms'
 ```
 
-| Prop               | Type                  | Required | Description                             |
-| ------------------ | --------------------- | -------- | --------------------------------------- |
-| `id`               | `string`              | Yes      | Unique form identifier                  |
-| `fields`           | `FormField[]`         | No       | Declarative field definitions           |
-| `submit`           | `(values: T) => void` | Yes      | Submit handler                          |
-| `initialValues`    | `Partial<T>`          | No       | Pre-fill form values                    |
-| `readOnly`         | `boolean`             | No       | Make all fields read-only               |
-| `theme`            | `FormTheme`           | No       | Custom theme object                     |
-| `validateOnBlur`   | `boolean`             | No       | Validate on field blur                  |
-| `validateOnChange` | `boolean`             | No       | Validate on field change                |
-| `children`         | `ReactNode`           | No       | Submit buttons, imperative fields, etc. |
+| Prop               | Type                                      | Required | Description                                                 |
+| ------------------ | ----------------------------------------- | -------- | ----------------------------------------------------------- |
+| `id`               | `string`                                  | Yes      | Unique form identifier                                      |
+| `fields`           | `(FormField \| null)[]`                   | No       | Declarative field definitions                               |
+| `submit`           | `(values: T) => void \| Promise<unknown>` | Yes      | Submit handler                                              |
+| `defaultValues`    | `DefaultValues<T>`                        | No       | Pre-fill form values; a changed object resets the form      |
+| `className`        | `string`                                  | No       | Class on the `<form>` element                               |
+| `readOnly`         | `boolean`                                 | No       | Make all fields read-only                                   |
+| `readOnlyStyle`    | `'value' \| 'disabled'`                   | No       | Render read-only fields as text (default) or disabled input |
+| `theme`            | `Partial<FormTheme>`                      | No       | Theme overrides, layered over `tailwindTheme`               |
+| `labelDisplay`     | `'all' \| 'default' \| 'none'`            | No       | Label visibility (default hides checkbox labels)            |
+| `strings`          | `Partial<FormStrings>`                    | No       | Localized UI strings ([Localization](/docs/localization))   |
+| `schema`           | `FormSchema`                              | No       | Form-level schema: Zod or any Standard Schema validator     |
+| `validationGroup`  | `string`                                  | No       | Validate only fields in this group                          |
+| `validationGroups` | `string[]`                                | No       | All validation groups in the form                           |
+| `children`         | `ReactNode`                               | No       | Submit buttons, imperative fields, etc.                     |
+
+Validation timing is fixed: on blur and on submit, then on every change once a submit has failed.
 
 ### NativeForm (React Native)
 
@@ -35,7 +42,7 @@ import { Form } from '@nestledjs/forms'
 import { NativeForm } from '@nestledjs/forms-native'
 ```
 
-Same props as `Form` but rendered with React Native components.
+Same props as `Form`, rendered with React Native components, except that the theme prop is `nativeTheme` (`DeepPartial<NativeTheme>`) and there is an extra `style` prop for the container.
 
 ### RenderFormField
 
@@ -43,9 +50,14 @@ Same props as `Form` but rendered with React Native components.
 import { RenderFormField } from '@nestledjs/forms'
 ```
 
-| Prop    | Type        | Required | Description                            |
-| ------- | ----------- | -------- | -------------------------------------- |
-| `field` | `FormField` | Yes      | Field definition from `FormFieldClass` |
+| Prop                | Type                    | Required | Description                            |
+| ------------------- | ----------------------- | -------- | -------------------------------------- |
+| `field`             | `FormField`             | Yes      | Field definition from `FormFieldClass` |
+| `formReadOnly`      | `boolean`               | No       | Render the field read-only             |
+| `formReadOnlyStyle` | `'value' \| 'disabled'` | No       | Read-only rendering style              |
+| `className`         | `string`                | No       | Class on the field wrapper             |
+
+A `RenderFormField` subscribes to its own error, so its message shows even under your own `FormContext.Provider`. `required` and the other field rules are enforced by the resolver `<Form>` builds; when you call `useForm` yourself, pass `buildFieldsResolver({ fields })` as the resolver.
 
 ### ApolloSearchProvider
 
@@ -91,6 +103,8 @@ import { FormFieldClass } from '@nestledjs/forms'
 
 All methods follow the signature: `FormFieldClass.method(key: string, options?: Options)`
 
+There is no `radio` or `timePicker` factory: define those fields as plain objects, for example `{ key: 'plan', type: FormFieldType.Radio, options: { label: 'Plan', radioOptions: [...] } }` and `{ key: 'opensAt', type: FormFieldType.TimePicker, options: { label: 'Opens at' } }`.
+
 ### Text input fields
 
 | Method                                   | Description                    |
@@ -116,7 +130,6 @@ All methods follow the signature: `FormFieldClass.method(key: string, options?: 
 | `FormFieldClass.select(key, options?)`        | Single-select dropdown      |
 | `FormFieldClass.multiSelect(key, options?)`   | Multi-select dropdown       |
 | `FormFieldClass.enumSelect(key, options?)`    | Select from TypeScript enum |
-| `FormFieldClass.radio(key, options?)`         | Radio button group          |
 | `FormFieldClass.checkboxGroup(key, options?)` | Checkbox group              |
 
 ### Search select fields
@@ -142,16 +155,16 @@ All methods follow the signature: `FormFieldClass.method(key: string, options?: 
 | ---------------------------------------------- | -------------------- |
 | `FormFieldClass.datePicker(key, options?)`     | Date picker          |
 | `FormFieldClass.dateTimePicker(key, options?)` | Date and time picker |
-| `FormFieldClass.timePicker(key, options?)`     | Time picker          |
 
 ### Utility fields
 
-| Method                                         | Description               |
-| ---------------------------------------------- | ------------------------- |
-| `FormFieldClass.markdownEditor(key, options?)` | Rich text markdown editor |
-| `FormFieldClass.content(key, options?)`        | Display-only content      |
-| `FormFieldClass.custom(key, options?)`         | Custom component field    |
-| `FormFieldClass.button(key, options?)`         | Action button             |
+| Method                                                                       | Description                               |
+| ---------------------------------------------------------------------------- | ----------------------------------------- |
+| `FormFieldClass.markdownEditor(key, options?)`                               | Rich text markdown editor                 |
+| `FormFieldClass.markdownEditorWithImages(key, imageUploadHandler, options?)` | Markdown editor with image upload enabled |
+| `FormFieldClass.content(key, options?)`                                      | Display-only content                      |
+| `FormFieldClass.custom(key, options?)`                                       | Custom component field                    |
+| `FormFieldClass.button(key, options?)`                                       | Action button                             |
 
 ---
 
@@ -163,7 +176,6 @@ All field types accept these options:
 interface BaseFieldOptions {
   // Display
   label?: string
-  placeholder?: string
   helpText?: string
   hidden?: boolean
 
@@ -181,15 +193,18 @@ interface BaseFieldOptions {
   validateWhen?: (formValues: Record<string, any>) => boolean
 
   // Validation
-  validate?: (value: any) => true | string | Promise<true | string>
-  schema?: ZodTypeAny
+  schema?: FormSchema // Zod, Valibot, ArkType or any Standard Schema validator
   validateWithForm?: (
     value: any,
-    formValues: Record<string, any>,
-  ) => true | string
-  validationDependencies?: string[]
+    formValues: any,
+  ) => string | boolean | Promise<string | boolean>
+  validationDependencies?: string[] // declared, not yet acted on
   validationGroup?: string
-  errorMessages?: { required?: string; [key: string]: string | undefined }
+  errorMessages?: {
+    required?: string
+    invalid?: string
+    [issueCode: string]: string | undefined
+  }
 
   // Layout
   wrapperClassName?: string
@@ -199,7 +214,15 @@ interface BaseFieldOptions {
   // Transform
   submitTransform?: (value: any) => unknown
 }
+
+// Input fields (text, email, password, url, phone, number, currency) add:
+interface InputFieldOptions extends BaseFieldOptions {
+  placeholder?: string
+  validate?: (value: any) => string | boolean | Promise<string | boolean>
+}
 ```
+
+`schema` was typed as Zod's `ZodTypeAny` before 0.10.0. Code that reads it back and calls Zod methods on it needs a cast; `AnyZodSchema` is exported for that.
 
 ---
 
@@ -210,16 +233,13 @@ interface BaseFieldOptions {
 ```tsx
 import { useFormContext } from '@nestledjs/forms'
 
-const {
-  formValues, // Record<string, any> — current form values
-  errors, // Record<string, string> — validation errors
-  isSubmitting, // boolean — whether form is submitting
-  setValue, // (key: string, value: any) => void
-  setError, // (key: string, error: string) => void
-  reset, // () => void — reset to initial values
-  validateGroup, // (group: string) => Promise<boolean>
-} = useFormContext()
+const form = useFormContext()
+// react-hook-form's UseFormReturn:
+// form.formState, form.getValues, form.setValue,
+// form.setError(name, { type, message }), form.reset, form.trigger, form.control, ...
 ```
+
+Throws when used outside a `Form`.
 
 ### useFormValue
 
@@ -253,6 +273,17 @@ import { useFormValues } from '@nestledjs/forms'
 const values = useFormValues()
 ```
 
+### useFieldError
+
+One field's error, subscribed to that field alone. Works for dotted keys and under your own `FormContext.Provider`. Added in 0.9.1.
+
+```tsx
+import { useFieldError } from '@nestledjs/forms'
+
+const { error, errorMessage } = useFieldError('address.city')
+// error: FieldError | undefined; errorMessage: string | null
+```
+
 ### useWatch
 
 react-hook-form's primitive, re-exported so you subscribe through the same instance
@@ -273,9 +304,8 @@ const answer = useWatch({ control: form.control, name: 'answer' })
 import { useFormConfig } from '@nestledjs/forms'
 
 const {
-  readOnly, // boolean
-  validateOnBlur, // boolean
-  validateOnChange, // boolean
+  labelDisplay, // 'all' | 'default' | 'none'
+  strings, // FormStrings, resolved over the English defaults
 } = useFormConfig()
 ```
 
@@ -285,7 +315,7 @@ const {
 import { useFormTheme } from '@nestledjs/forms'
 
 const theme = useFormTheme()
-// theme.input, theme.label, theme.error, etc.
+// The resolved FormTheme, by section: theme.textField.input, theme.label.base, ...
 ```
 
 ### useNativeFormSubmit
@@ -327,10 +357,10 @@ The default Tailwind CSS theme. Applied automatically unless you provide a custo
 import { createCustomTheme } from '@nestledjs/forms'
 
 const theme = createCustomTheme({
-  input: 'custom-input-classes',
-  label: 'custom-label-classes',
+  textField: { input: 'custom-input-classes' },
+  label: { base: 'custom-label-classes' },
 })
-// Merges with tailwindTheme — only override what you need
+// Layers over tailwindTheme, section by section — only override what you need
 ```
 
 ### createFinalTheme
@@ -338,22 +368,24 @@ const theme = createCustomTheme({
 ```tsx
 import { createFinalTheme } from '@nestledjs/forms'
 
-const theme = createFinalTheme(baseTheme, overrides)
-// Merges overrides into baseTheme at runtime
+const theme = createFinalTheme(overrides)
+// Layers overrides over tailwindTheme, then merges the `global` section into each field section
 ```
+
+This is what `Form` does with its `theme` prop.
 
 ### themeReference
 
 ```tsx
 import { themeReference } from '@nestledjs/forms'
-// Object listing all theme property names and descriptions
+// The default tailwindTheme object, for browsing every section and class name
 ```
 
 ### generateThemeTemplate
 
 ```tsx
 import { generateThemeTemplate } from '@nestledjs/forms'
-// Returns a theme object with all properties set to empty strings
+// Returns a JSON string of the full theme shape with every class name set to ''
 ```
 
 ---
@@ -378,7 +410,27 @@ import { FormFieldType } from '@nestledjs/forms'
 
 ```tsx
 import type { FormTheme } from '@nestledjs/forms'
-// Interface for the complete theme object
+// Type of the complete, resolved theme object
+```
+
+### Theme helpers (forms-core)
+
+```tsx
+import {
+  createDefaultFormTheme, // A fresh, complete theme with every class name ''
+  defaultFormTheme, // The shared default (treat as read-only)
+  resolveFormTheme, // Fill out a partial theme into a complete FormTheme
+  FormThemeSchema, // Only .parse() and .safeParse() since 0.10.0
+} from '@nestledjs/forms'
+```
+
+`resolveFormTheme(partial)` drops unknown sections and keys, defaults absent class names to `''`, and throws an `Error` naming the path when a class name has the wrong type. Added in 0.10.0, replacing `FormThemeSchema.extend()` / `.partial()`.
+
+### FormSchema
+
+```tsx
+import type { FormSchema, StandardSchemaV1 } from '@nestledjs/forms'
+// What `schema` accepts: any Standard Schema v1 validator, or an older Zod 3 schema
 ```
 
 ### FormProps
@@ -413,9 +465,15 @@ The hook contract for custom search query adapters passed to `SearchQueryProvide
 import {
   createFieldValidation, // Create a validation function for a field
   createFormResolver, // Create a form-level resolver
-  validateGroup, // Validate a specific validation group
+  buildFieldsResolver, // The resolver <Form> builds: { schema?, fields, validationGroup? }
+  standardSchemaResolver, // react-hook-form resolver for a form-level schema
+  validateSchema, // Run any supported schema against a value
+  validateGroup, // validateGroup(form, group, fields) => Promise<boolean>
+  FORM_ERROR_KEY, // errors key for schema issues that have no path
 } from '@nestledjs/forms'
 ```
+
+If you call `useForm` yourself, pass `standardSchemaResolver(schema)` or `buildFieldsResolver({ schema, fields })` as its `resolver`. `@hookform/resolvers` is not needed.
 
 ---
 
@@ -437,9 +495,11 @@ Applied automatically at submit time for `searchSelectApollo`, `searchSelectMult
 
 ```tsx
 import {
-  currencies, // Array of all supported currency configurations
-  formatCurrency, // Format a number as currency string
-  getCurrencySymbol, // Get the symbol for a currency code
+  CURRENCY_CONFIGS, // Record of every supported currency's configuration
+  getCurrencyConfig, // Config for a currency code
+  getCurrencyOptions, // Select options for every currency
+  formatCurrency, // formatCurrency(value, config, { showSymbol?, showCode?, includeDecimals? })
+  parseCurrency, // Parse a formatted string back to a number
 } from '@nestledjs/forms'
 ```
 
@@ -449,9 +509,8 @@ import {
 
 ```tsx
 import {
-  formatDate, // Format a date value
-  formatDateTime, // Format a datetime value
-  formatTime, // Format a time value
+  formatDateFromDateTime, // Format the date part of a date/time string
+  formatDateTimeFromValue, // Format a date/time string for display
 } from '@nestledjs/forms'
 ```
 

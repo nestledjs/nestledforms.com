@@ -29,7 +29,7 @@ const fields = [
 
 ## Multi-column with CSS Grid
 
-Use `wrapperClassName` on fields to control their grid placement. Wrap the form in a grid container.
+Use `wrapperClassName` on fields to control their grid placement, and make the form itself the grid container with its `className` prop.
 
 ### Two-column layout
 
@@ -58,7 +58,20 @@ const fields = [
 ]
 ```
 
-For declarative forms, apply the grid to the form's container. The form renders fields inside a `div` that you can target with CSS.
+```tsx
+<Form
+  id="profile"
+  fields={fields}
+  className="grid grid-cols-2 gap-4"
+  submit={save}
+>
+  <button type="submit" className="col-span-2">
+    Save
+  </button>
+</Form>
+```
+
+Declarative fields render as direct children of the `<form>` element, each in its own wrapper `div` (which receives `wrapperClassName`), so the form's `className` is where the grid goes. The `<form>` also always carries `space-y-6`, which adds top margin to every child after the first — account for it in grid layouts.
 
 ### Three-column layout
 
@@ -88,7 +101,7 @@ const addressFields = [
 
 ## Multi-column with Flexbox
 
-Use flex classes on `wrapperClassName`:
+Use flex classes on `wrapperClassName`, with a flex container as the form's `className` (for example `className="flex gap-4"`):
 
 ```tsx
 const fields = [
@@ -202,7 +215,7 @@ const settingsFields = [
 
 ## Custom wrappers
 
-Wrap individual fields in custom HTML for complete layout control:
+Wrap individual fields in custom HTML for complete layout control. `children` is the field's label, input and error message; the `customWrapper` replaces the field's standard wrapper `div`, so `wrapperClassName` isn't applied when you use it:
 
 ```tsx
 FormFieldClass.text('priority', {

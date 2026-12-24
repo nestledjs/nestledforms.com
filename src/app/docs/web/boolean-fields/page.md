@@ -22,16 +22,23 @@ FormFieldClass.checkbox('agreeToTerms', {
 
 ### Checkbox-specific options
 
-| Option         | Type      | Default | Description           |
-| -------------- | --------- | ------- | --------------------- |
-| `defaultValue` | `boolean` | `false` | Initial checked state |
+| Option              | Type      | Default | Description                                     |
+| ------------------- | --------- | ------- | ----------------------------------------------- |
+| `defaultValue`      | `boolean` | —       | Initial checked state (unchecked when omitted)  |
+| `indeterminate`     | `boolean` | `false` | Show the checkbox in the indeterminate state    |
+| `fullWidthLabel`    | `boolean` | `false` | Use the theme's full-width label and row styles |
+| `wrapperClassNames` | `string`  | —       | Extra classes for the checkbox's own wrapper    |
+
+In read-only mode (`readOnlyStyle: 'value'`) the checkbox renders as `Yes` or `No`, taken from the form's `strings.readOnlyYes` and `strings.readOnlyNo`.
 
 ### Validation
+
+Checkbox options don't include `validate` (that option belongs to text-style inputs), so use `validateWithForm` or a `schema`:
 
 ```tsx
 FormFieldClass.checkbox('agreeToTerms', {
   label: 'I agree to the terms and conditions',
-  validate: (value) => value === true || 'You must agree to continue',
+  validateWithForm: (value) => value === true || 'You must agree to continue',
 })
 ```
 
@@ -51,9 +58,9 @@ FormFieldClass.switch('emailNotifications', {
 
 ### Switch-specific options
 
-| Option         | Type      | Default | Description          |
-| -------------- | --------- | ------- | -------------------- |
-| `defaultValue` | `boolean` | `false` | Initial toggle state |
+| Option         | Type      | Default | Description                             |
+| -------------- | --------- | ------- | --------------------------------------- |
+| `defaultValue` | `boolean` | —       | Initial toggle state (off when omitted) |
 
 **When to use Switch vs Checkbox:** Use a switch for settings that take effect immediately or represent an on/off state. Use a checkbox for consent, agreement, or when the state change happens on form submission.
 
@@ -72,11 +79,17 @@ FormFieldClass.customCheckbox('featured', {
 
 ### CustomCheckbox-specific options
 
-| Option         | Type      | Default | Description           |
-| -------------- | --------- | ------- | --------------------- |
-| `defaultValue` | `boolean` | `false` | Initial checked state |
+| Option                  | Type        | Default    | Description                                     |
+| ----------------------- | ----------- | ---------- | ----------------------------------------------- |
+| `defaultValue`          | `boolean`   | —          | Initial checked state (unchecked when omitted)  |
+| `checkedIcon`           | `ReactNode` | theme icon | Icon shown when checked                         |
+| `uncheckedIcon`         | `ReactNode` | theme icon | Icon shown when unchecked                       |
+| `readonlyCheckedIcon`   | `ReactNode` | theme icon | Icon shown when checked in read-only mode       |
+| `readonlyUncheckedIcon` | `ReactNode` | theme icon | Icon shown when unchecked in read-only mode     |
+| `fullWidthLabel`        | `boolean`   | `false`    | Use the theme's full-width label and row styles |
+| `wrapperClassNames`     | `string`    | —          | Extra classes for the checkbox's own wrapper    |
 
-The custom checkbox renders with theme-controlled classes, giving you full control over its appearance through the theming system.
+The custom checkbox renders with theme-controlled classes and icons, giving you full control over its appearance through the theming system; the icon options override the theme's icons for a single field.
 
 ---
 
@@ -88,7 +101,7 @@ The custom checkbox renders with theme-controlled classes, giving you full contr
 FormFieldClass.checkbox('acceptTerms', {
   label: 'I accept the Terms of Service and Privacy Policy',
   required: true,
-  validate: (value) => value === true || 'You must accept the terms',
+  validateWithForm: (value) => value === true || 'You must accept the terms',
 })
 ```
 
@@ -127,7 +140,6 @@ const fields = [
   }),
   FormFieldClass.text('companyName', {
     label: 'Company Name',
-    required: true,
     showWhen: (values) => values.isCompany === true,
     requiredWhen: (values) => values.isCompany === true,
   }),

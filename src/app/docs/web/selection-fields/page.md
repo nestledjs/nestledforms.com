@@ -29,10 +29,12 @@ FormFieldClass.select('country', {
 
 ### Select-specific options
 
-| Option        | Type             | Default       | Description                                 |
-| ------------- | ---------------- | ------------- | ------------------------------------------- |
-| `options`     | `SelectOption[]` | `[]`          | Array of `{ value, label }` objects         |
-| `placeholder` | `string`         | `'Select...'` | Placeholder text when no option is selected |
+| Option        | Type             | Default                 | Description                                    |
+| ------------- | ---------------- | ----------------------- | ---------------------------------------------- |
+| `options`     | `SelectOption[]` | —                       | Array of `{ value, label }` objects (required) |
+| `placeholder` | `string`         | `'Select an option...'` | Placeholder text when no option is selected    |
+
+The default placeholder comes from the form's `strings.selectPlaceholder`, so you can change it for every select at once through the Form `strings` prop.
 
 ### SelectOption type
 
@@ -65,12 +67,12 @@ FormFieldClass.multiSelect('skills', {
 
 ### MultiSelect-specific options
 
-| Option        | Type             | Default       | Description                         |
-| ------------- | ---------------- | ------------- | ----------------------------------- |
-| `options`     | `SelectOption[]` | `[]`          | Array of `{ value, label }` objects |
-| `placeholder` | `string`         | `'Select...'` | Placeholder text                    |
+| Option        | Type             | Default         | Description                                      |
+| ------------- | ---------------- | --------------- | ------------------------------------------------ |
+| `options`     | `SelectOption[]` | —               | Array of `{ value, label }` objects (required)   |
+| `placeholder` | `string`         | the field label | Placeholder text shown while nothing is selected |
 
-The value returned on submit is an array of selected values: `['react', 'typescript']`.
+MultiSelect holds the selected option objects in form state and converts them on submit, so the value returned on submit is an array of the selected values as strings: `['react', 'typescript']`.
 
 ---
 
@@ -88,18 +90,17 @@ enum UserRole {
 FormFieldClass.enumSelect('role', {
   label: 'Role',
   required: true,
-  enumObject: UserRole,
+  enum: UserRole,
 })
 ```
 
 ### EnumSelect-specific options
 
-| Option        | Type     | Default       | Description                                |
-| ------------- | -------- | ------------- | ------------------------------------------ |
-| `enumObject`  | `object` | —             | TypeScript enum or `{ key: value }` object |
-| `placeholder` | `string` | `'Select...'` | Placeholder text                           |
+| Option | Type     | Default | Description                                |
+| ------ | -------- | ------- | ------------------------------------------ |
+| `enum` | `object` | —       | TypeScript enum or `{ key: value }` object |
 
-The enum keys become the labels and the enum values become the option values. For more control over labels, use a regular `select` with manually defined options.
+The enum keys become the labels and the enum values (converted to strings) become the option values. Numeric enums are supported: their reverse mappings are skipped. The empty placeholder option uses the form's `strings.selectPlaceholder` (`'Select an option...'` by default). For more control over labels, use a regular `select` with manually defined options.
 
 ---
 
@@ -107,33 +108,52 @@ The enum keys become the labels and the enum values become the option values. Fo
 
 A radio button group for single selection with visible options.
 
+`FormFieldClass` has no `radio()` factory, so define a radio field as a plain `FormField` object with `type: FormFieldType.Radio`:
+
 ```tsx
-FormFieldClass.radio('plan', {
-  label: 'Subscription Plan',
-  required: true,
-  radioOptions: [
-    { value: 'free', label: 'Free' },
-    { value: 'pro', label: 'Pro - $19/mo' },
-    { value: 'enterprise', label: 'Enterprise - $99/mo' },
-  ],
-})
+import { FormField, FormFieldType } from '@nestledjs/forms'
+
+const planField: FormField = {
+  key: 'plan',
+  type: FormFieldType.Radio,
+  options: {
+    label: 'Subscription Plan',
+    required: true,
+    radioOptions: [
+      { key: 'free', value: 'free', label: 'Free' },
+      { key: 'pro', value: 'pro', label: 'Pro - $19/mo' },
+      { key: 'enterprise', value: 'enterprise', label: 'Enterprise - $99/mo' },
+    ],
+  },
+}
 ```
 
 ### Radio-specific options
 
-| Option         | Type                         | Default      | Description                         |
-| -------------- | ---------------------------- | ------------ | ----------------------------------- |
-| `radioOptions` | `RadioOption[]`              | `[]`         | Array of `{ value, label }` objects |
-| `layout`       | `'horizontal' \| 'vertical'` | `'vertical'` | Direction of radio options          |
+| Option            | Type                | Default    | Description                                                    |
+| ----------------- | ------------------- | ---------- | -------------------------------------------------------------- |
+| `radioOptions`    | `RadioOption[]`     | —          | Array of `{ key, value, label }` objects (required)            |
+| `radioDirection`  | `'row' \| 'column'` | `'column'` | Direction of radio options                                     |
+| `defaultSubValue` | `string`            | —          | Initial text for the default option's `checkedSubOption` input |
+| `fullWidthLabel`  | `boolean`           | `false`    | Render each option's label as a full-width label               |
+| `fancyStyle`      | `boolean`           | `false`    | Apply the theme's fancy option-container style                 |
 
 ### RadioOption type
 
 ```tsx
 interface RadioOption {
-  value: string | number
+  key: string
+  value: string | number | boolean
   label: string
+  checkedSubOption?: {
+    key: string
+    label: string
+  }
+  hidden?: boolean
 }
 ```
+
+When an option with `checkedSubOption` is selected, a text input appears beneath it (using `label` as its placeholder) and its value is stored in the form under `checkedSubOption.key`.
 
 **When to use Radio vs Select:** Use radio buttons when you have 2-5 options and want them all visible at once. Use a select dropdown for longer lists.
 
@@ -147,22 +167,26 @@ A group of checkboxes for selecting multiple options, displayed as a visible lis
 FormFieldClass.checkboxGroup('notifications', {
   label: 'Notification Preferences',
   checkboxOptions: [
-    { value: 'email', label: 'Email notifications' },
-    { value: 'sms', label: 'SMS notifications' },
-    { value: 'push', label: 'Push notifications' },
-    { value: 'slack', label: 'Slack notifications' },
+    { key: 'email', value: 'email', label: 'Email notifications' },
+    { key: 'sms', value: 'sms', label: 'SMS notifications' },
+    { key: 'push', value: 'push', label: 'Push notifications' },
+    { key: 'slack', value: 'slack', label: 'Slack notifications' },
   ],
 })
 ```
 
 ### CheckboxGroup-specific options
 
-| Option            | Type                         | Default      | Description                         |
-| ----------------- | ---------------------------- | ------------ | ----------------------------------- |
-| `checkboxOptions` | `CheckboxOption[]`           | `[]`         | Array of `{ value, label }` objects |
-| `layout`          | `'horizontal' \| 'vertical'` | `'vertical'` | Direction of checkbox options       |
+| Option              | Type                    | Default    | Description                                                  |
+| ------------------- | ----------------------- | ---------- | ------------------------------------------------------------ |
+| `checkboxOptions`   | `CheckboxGroupOption[]` | —          | Array of `{ key, value, label, hidden? }` objects (required) |
+| `checkboxDirection` | `'row' \| 'column'`     | `'column'` | Direction of checkbox options                                |
+| `valueSeparator`    | `string`                | `','`      | Separator used to join the selected values                   |
+| `defaultValue`      | `string`                | `''`       | Selected values as a separated string, e.g. `'email,push'`   |
+| `fullWidthLabel`    | `boolean`               | `false`    | Render each option's label at full width                     |
+| `fancyStyle`        | `boolean`               | `false`    | Apply the theme's fancy option-container style               |
 
-The value returned on submit is an array: `['email', 'push']`.
+The value is stored and submitted as a single string of the selected values joined by `valueSeparator`: `'email,push'`.
 
 **When to use CheckboxGroup vs MultiSelect:** Use checkbox groups when you have a small number of options (2-8) and want them all visible. Use multi-select for longer lists.
 

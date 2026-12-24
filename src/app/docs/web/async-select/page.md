@@ -39,9 +39,10 @@ Provide `options: []` as the starting point — `loadOptions` takes over from th
 ## How it works
 
 - **Initial load** — `loadOptions('')` runs on mount, so the dropdown has options before the user types.
-- **Debounced search** — as the user types, the term is debounced and passed to `loadOptions`, so you filter server-side.
+- **Debounced search** — as the user types, the term is debounced (300ms by default; set `searchDebounceMs` to change it) and passed to `loadOptions`, so you filter server-side.
 - **Stale responses are ignored** — if a slower request resolves after a newer one, its results are discarded, so the dropdown always reflects the latest search.
 - **Loading state** — the field shows the `loading` string (see [Localization](/docs/localization)) while a request is in flight.
+- **Errors** — if `loadOptions` rejects, the error is logged with `console.warn` and the current options stay in place.
 
 ---
 

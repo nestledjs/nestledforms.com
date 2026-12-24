@@ -66,8 +66,8 @@ A single-select dropdown that searches your GraphQL API as the user types.
 import { gql } from '@apollo/client'
 
 const SEARCH_USERS = gql`
-  query SearchUsers($search: String!) {
-    users(where: { name: { contains: $search, mode: insensitive } }) {
+  query SearchUsers($input: SearchInput) {
+    users(input: $input) {
       id
       name
       email
@@ -79,7 +79,6 @@ const SEARCH_USERS = gql`
 FormFieldClass.searchSelectApollo('userId', {
   label: 'Assign To',
   required: true,
-  placeholder: 'Search users...',
   document: SEARCH_USERS,
   dataType: 'users',
   searchFields: ['name', 'email'],
@@ -93,13 +92,18 @@ FormFieldClass.searchSelectApollo('userId', {
 
 ### Configuration options
 
-| Option                  | Type                       | Description                                              |
-| ----------------------- | -------------------------- | -------------------------------------------------------- |
-| `document`              | `DocumentNode`             | The GraphQL query to execute                             |
-| `dataType`              | `string`                   | The key in the query result that contains the data array |
-| `searchFields`          | `string[]`                 | Fields to include in the search filter                   |
-| `selectOptionsFunction` | `(data) => SelectOption[]` | Maps query results to `{ value, label }` options         |
-| `placeholder`           | `string`                   | Placeholder text for the search input                    |
+| Option                  | Type                                | Description                                                              |
+| ----------------------- | ----------------------------------- | ------------------------------------------------------------------------ |
+| `document`              | `DocumentNode \| TypedDocumentNode` | The GraphQL query to execute (required)                                  |
+| `dataType`              | `string`                            | The key in the query result that contains the data array (required)      |
+| `searchFields`          | `string[]`                          | Backend fields to search, sent to your query as `input.searchFields`     |
+| `selectOptionsFunction` | `(items) => SearchSelectOption[]`   | Maps query results to `{ value, label }` options                         |
+| `filter`                | `(items) => items`                  | Client-side filter applied to the results before they're mapped          |
+| `initialOptions`        | `SearchSelectOption[]`              | Options shown before the query loads, e.g. to label a pre-selected value |
+
+Without `selectOptionsFunction`, each item maps to `{ value: item.id, label: item.name }`, falling back to `firstName` and `lastName` when there's no `name`.
+
+The selected `{ value, label }` option is held in form state so its label can be displayed; on submit it's converted to the ID string. A `defaultValue` can be the plain ID.
 
 ---
 
@@ -109,8 +113,8 @@ A multi-select variant that allows selecting multiple results from a GraphQL sea
 
 ```tsx
 const SEARCH_TAGS = gql`
-  query SearchTags($search: String!) {
-    tags(where: { name: { contains: $search } }, take: 20) {
+  query SearchTags($input: SearchInput) {
+    tags(input: $input) {
       id
       name
       color
@@ -120,7 +124,6 @@ const SEARCH_TAGS = gql`
 
 FormFieldClass.searchSelectMultiApollo('tagIds', {
   label: 'Tags',
-  placeholder: 'Search tags...',
   document: SEARCH_TAGS,
   dataType: 'tags',
   searchFields: ['name'],
@@ -132,7 +135,7 @@ FormFieldClass.searchSelectMultiApollo('tagIds', {
 })
 ```
 
-The value returned on submit is an array of selected values.
+The value returned on submit is an array of the selected IDs.
 
 ---
 
@@ -140,28 +143,26 @@ The value returned on submit is an array of selected values.
 
 ### Query lifecycle
 
-1. **User types** in the search input
-2. **Debounce** waits 500ms after the user stops typing
-3. **GraphQL query** is sent with the search string
-4. **Results** are mapped through `selectOptionsFunction`
-5. **Dropdown** shows the mapped options
-6. **Selection** stores the chosen value(s)
+1. **Initial load** runs the query once when the field mounts
+2. **User types** in the search input
+3. **Debounce** waits 500ms after the user stops typing
+4. **GraphQL query** is refetched with the search string
+5. **Results** are passed through `filter` (if set) and mapped through `selectOptionsFunction`
+6. **Dropdown** shows the mapped options
+7. **Selection** stores the chosen option(s)
 
 ### Search variables
 
-The query receives a `$search` variable containing the user's input. Your query should use this to filter results:
+Searches refetch your query with a single `input` variable: `{ input: { search, searchFields } }`, where `searchFields` is included only when the field sets it. Your query must accept an `input` argument and filter on the server:
 
 ```graphql
-query SearchProducts($search: String!) {
-  products(
-    where: {
-      OR: [
-        { name: { contains: $search, mode: insensitive } }
-        { sku: { contains: $search } }
-      ]
-    }
-    take: 20
-  ) {
+input SearchInput {
+  search: String
+  searchFields: [String!]
+}
+
+query SearchProducts($input: SearchInput) {
+  products(input: $input) {
     id
     name
     sku
@@ -172,7 +173,7 @@ query SearchProducts($search: String!) {
 
 ### Initial load
 
-When the dropdown first opens (before the user types), an empty search is sent. Your query should handle this gracefully — return recent/popular items or an empty list.
+When the field mounts, the query runs once with no variables, so declare `$input` as optional and return a sensible default list (recent or popular items) when it's missing. Clearing the search later refetches with `{ input: { search: '' } }` to restore that full list.
 
 ---
 
@@ -184,19 +185,19 @@ Apollo search selects support multiple ways to clear:
 - **Delete text**: Manually delete the text in the search input
 - **Backspace**: Press backspace on an empty search input
 
-When cleared, the component refetches data with an empty search string.
+When the search text is cleared, the component refetches with an empty search string.
 
 ---
 
 ## Loading states
 
-Apollo search selects show a loading indicator while the query is in flight. The dropdown displays a spinner or "Loading..." text until results arrive.
+Apollo search selects show a loading state while the query is in flight: the dropdown displays the `loading` string (`'Loading...'` by default, see [Localization](/docs/localization)) until results arrive.
 
 ---
 
 ## Error handling
 
-If the GraphQL query fails, the search select gracefully handles the error — the dropdown remains empty and the user can retry by typing again.
+If the GraphQL query fails, the options aren't updated — the dropdown keeps what it had (`initialOptions`, or empty, on the first load) — and typing a new search term sends the query again.
 
 ---
 
@@ -204,22 +205,12 @@ If the GraphQL query fails, the search select gracefully handles the error — t
 
 ### Multi-field search
 
-Search across multiple fields by designing your query accordingly:
+List the fields to search in `searchFields`; they're sent as `input.searchFields`, and your resolver matches the search term against each of them:
 
 ```tsx
 const SEARCH_CONTACTS = gql`
-  query SearchContacts($search: String!) {
-    contacts(
-      where: {
-        OR: [
-          { firstName: { contains: $search, mode: insensitive } }
-          { lastName: { contains: $search, mode: insensitive } }
-          { email: { contains: $search, mode: insensitive } }
-          { company: { contains: $search, mode: insensitive } }
-        ]
-      }
-      take: 15
-    ) {
+  query SearchContacts($input: SearchInput) {
+    contacts(input: $input) {
       id
       firstName
       lastName
