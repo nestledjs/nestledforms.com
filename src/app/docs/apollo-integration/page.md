@@ -193,6 +193,10 @@ When the search text is cleared, the component refetches with an empty search st
 
 Apollo search selects show a loading state while the query is in flight: the dropdown displays the `loading` string (`'Loading...'` by default, see [Localization](/docs/localization)) until results arrive.
 
+## Failed searches
+
+Since 0.11.0, a search refetch that fails — a network error, or a GraphQL error that makes `refetch` reject — is caught. The field keeps the options it already had and stays usable, and the error is logged with `console.warn('Search select refetch failed:', error)`, as `loadOptions` failures already are. Earlier releases called `refetch` without handling its rejection, so a failed search surfaced as an unhandled promise rejection. This applies to `SearchSelectApollo` and `SearchSelectMultiApollo` on web and React Native, and to custom adapters whose `refetch` rejects.
+
 ---
 
 ## Error handling

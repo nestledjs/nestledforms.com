@@ -83,9 +83,29 @@ const fields = [
 
 When a field is hidden via `showWhen`, its value is still preserved in the form state. On submission, hidden field values are included unless you handle this in your `submit` handler.
 
-{% callout type="warning" title="Hiding a field doesn't skip its validation" %}
-`showWhen` only controls rendering. A hidden field's validation still runs, so a field with a static `required: true` blocks submission while it's hidden. Pair `showWhen` with `requiredWhen` using the same condition (as above), or add a matching `validateWhen` to skip the field's other validation while it's hidden.
+{% callout type="warning" title="By default, hiding a field doesn't skip its validation" %}
+Without `skipHiddenFieldValidation`, `showWhen` only controls rendering. A hidden field's validation still runs, so a field with a static `required: true` blocks submission while it's hidden. Set [`skipHiddenFieldValidation`](#validation-of-hidden-fields) on the form, or pair `showWhen` with `requiredWhen` using the same condition (as above) and add a matching `validateWhen` to skip the field's other validation while it's hidden.
 {% /callout %}
+
+### Validation of hidden fields
+
+Since 0.11.0, `<Form>` and `<NativeForm>` take an opt-in `skipHiddenFieldValidation` prop (default `false`). Set it to skip validation for every field whose `showWhen` currently returns `false`:
+
+```tsx
+<Form id="contact" fields={fields} submit={save} skipHiddenFieldValidation />
+```
+
+While a field's `showWhen` returns `false`:
+
+- None of its rules run: `required`, `requiredWhen`, `schema`, `validate`, `validateWithForm`, and register-time rules such as the phone field's format check.
+- Errors the form-level `schema` reports at or under its key are dropped (for a hidden `address` field, that includes `address.city`).
+- It can't block submit.
+
+As soon as it is shown again, it is validated as usual. A `showWhen` that throws counts as visible, matching how the field renders.
+
+Hidden fields' values are **still submitted**, exactly as without the option; drop them in `submit` if your API shouldn't receive them. A form-level schema error reported at another key, or at no key (a whole-object `refine` without `path`), is not affected. When the form-level schema passes, its parsed output is submitted as usual; when it fails only on hidden fields, the raw values are submitted.
+
+If you build the resolver yourself, pass the same option: `buildFieldsResolver({ schema, fields, skipHiddenFields: true })`, or `createFormResolver(schema, fields, group, requiredMessage, { skipHiddenFields: true })`.
 
 ---
 

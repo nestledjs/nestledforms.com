@@ -138,14 +138,14 @@ Every field type inherits these options:
 
 ### Validation
 
-| Option                   | Type                                    | Description                       |
-| ------------------------ | --------------------------------------- | --------------------------------- |
-| `validate`               | `(value) => true \| string \| Promise`  | Validation function               |
-| `schema`                 | `ZodTypeAny`                            | Zod validation schema             |
-| `validateWithForm`       | `(value, formValues) => true \| string` | Cross-field validation            |
-| `validationDependencies` | `string[]`                              | Fields that trigger re-validation |
-| `validationGroup`        | `string`                                | Group for multi-step validation   |
-| `errorMessages`          | `object`                                | Custom error messages             |
+| Option                   | Type                                    | Description                                    |
+| ------------------------ | --------------------------------------- | ---------------------------------------------- |
+| `validate`               | `(value) => true \| string \| Promise`  | Validation function                            |
+| `schema`                 | `ZodTypeAny`                            | Zod validation schema                          |
+| `validateWithForm`       | `(value, formValues) => true \| string` | Cross-field validation                         |
+| `validationDependencies` | `string[]`                              | Fields whose changes also re-validate this one |
+| `validationGroup`        | `string`                                | Group for multi-step validation                |
+| `errorMessages`          | `object`                                | Custom error messages                          |
 
 ### Layout
 
