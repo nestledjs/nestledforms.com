@@ -17,24 +17,27 @@ Complete reference for all exports from `@nestledjs/forms`, `@nestledjs/forms-na
 import { Form } from '@nestledjs/forms'
 ```
 
-| Prop               | Type                                      | Required | Description                                                 |
-| ------------------ | ----------------------------------------- | -------- | ----------------------------------------------------------- |
-| `id`               | `string`                                  | Yes      | Unique form identifier                                      |
-| `fields`           | `(FormField \| null)[]`                   | No       | Declarative field definitions                               |
-| `submit`           | `(values: T) => void \| Promise<unknown>` | Yes      | Submit handler                                              |
-| `defaultValues`    | `DefaultValues<T>`                        | No       | Pre-fill form values; a changed object resets the form      |
-| `className`        | `string`                                  | No       | Class on the `<form>` element                               |
-| `readOnly`         | `boolean`                                 | No       | Make all fields read-only                                   |
-| `readOnlyStyle`    | `'value' \| 'disabled'`                   | No       | Render read-only fields as text (default) or disabled input |
-| `theme`            | `Partial<FormTheme>`                      | No       | Theme overrides, layered over `tailwindTheme`               |
-| `labelDisplay`     | `'all' \| 'default' \| 'none'`            | No       | Label visibility (default hides checkbox labels)            |
-| `strings`          | `Partial<FormStrings>`                    | No       | Localized UI strings ([Localization](/docs/localization))   |
-| `schema`           | `FormSchema`                              | No       | Form-level schema: Zod or any Standard Schema validator     |
-| `validationGroup`  | `string`                                  | No       | Validate only fields in this group                          |
-| `validationGroups` | `string[]`                                | No       | All validation groups in the form                           |
-| `children`         | `ReactNode`                               | No       | Submit buttons, imperative fields, etc.                     |
+| Prop                        | Type                                      | Required | Description                                                       |
+| --------------------------- | ----------------------------------------- | -------- | ----------------------------------------------------------------- |
+| `id`                        | `string`                                  | Yes      | Unique form identifier                                            |
+| `fields`                    | `(FormField \| null)[]`                   | No       | Declarative field definitions                                     |
+| `submit`                    | `(values: T) => void \| Promise<unknown>` | Yes      | Submit handler                                                    |
+| `defaultValues`             | `DefaultValues<T>`                        | No       | Pre-fill form values; a changed object resets the form            |
+| `className`                 | `string`                                  | No       | Class on the `<form>` element                                     |
+| `readOnly`                  | `boolean`                                 | No       | Make all fields read-only                                         |
+| `readOnlyStyle`             | `'value' \| 'disabled'`                   | No       | Render read-only fields as text (default) or disabled input       |
+| `theme`                     | `Partial<FormTheme>`                      | No       | Theme overrides, layered over `tailwindTheme`                     |
+| `labelDisplay`              | `'all' \| 'default' \| 'none'`            | No       | Label visibility (default hides checkbox labels)                  |
+| `strings`                   | `Partial<FormStrings>`                    | No       | Localized UI strings ([Localization](/docs/localization))         |
+| `schema`                    | `FormSchema`                              | No       | Form-level schema: Zod or any Standard Schema validator           |
+| `validationGroup`           | `string`                                  | No       | Validate only fields in this group                                |
+| `validationGroups`          | `string[]`                                | No       | All validation groups in the form                                 |
+| `skipHiddenFieldValidation` | `boolean`                                 | No       | Skip validation for fields hidden by `showWhen` (default `false`) |
+| `children`                  | `ReactNode`                               | No       | Submit buttons, imperative fields, etc.                           |
 
 Validation timing is fixed: on blur and on submit, then on every change once a submit has failed.
+
+`skipHiddenFieldValidation` (since 0.11.0) is opt-in. When set, a field whose `showWhen` currently returns `false` gets no `required`, `requiredWhen`, `schema`, `validate` or `validateWithForm` error, errors the form-level `schema` reports at or under its key are dropped, and it never blocks submit; it is validated again once shown. Hidden values are still submitted. See [Validation of hidden fields](/docs/conditional-logic#validation-of-hidden-fields).
 
 ### NativeForm (React Native)
 
@@ -198,7 +201,7 @@ interface BaseFieldOptions {
     value: any,
     formValues: any,
   ) => string | boolean | Promise<string | boolean>
-  validationDependencies?: string[] // declared, not yet acted on
+  validationDependencies?: string[] // changes to these fields also re-validate this one
   validationGroup?: string
   errorMessages?: {
     required?: string
@@ -283,6 +286,17 @@ import { useFieldError } from '@nestledjs/forms'
 const { error, errorMessage } = useFieldError('address.city')
 // error: FieldError | undefined; errorMessage: string | null
 ```
+
+### useValidationDependencies
+
+```tsx
+import { useValidationDependencies, useFormContext } from '@nestledjs/forms'
+
+const form = useFormContext()
+useValidationDependencies(form, fields) // fields: the FormField definitions you render
+```
+
+Implements `validationDependencies` (since 0.11.0): when a field named in another field's `validationDependencies` changes, that dependent field is re-validated with `form.trigger`. A dependent is only re-validated once it has been touched or changed, already shows an error, or the form has been submitted. `<Form>` and `<NativeForm>` call it for their `fields` prop; call it yourself only for fields rendered as children. Also exported from `@nestledjs/forms-core` and `@nestledjs/forms-native`.
 
 ### useWatch
 
@@ -474,6 +488,34 @@ import {
 ```
 
 If you call `useForm` yourself, pass `standardSchemaResolver(schema)` or `buildFieldsResolver({ schema, fields })` as its `resolver`. `@hookform/resolvers` is not needed.
+
+### Skipping hidden fields in a resolver
+
+Since 0.11.0 the resolver builders take the option behind `<Form skipHiddenFieldValidation>`. Default `false`.
+
+```tsx
+import { buildFieldsResolver, createFormResolver } from '@nestledjs/forms'
+import type { FormResolverOptions } from '@nestledjs/forms'
+
+buildFieldsResolver({ schema, fields, validationGroup, skipHiddenFields: true })
+
+// FormResolverOptions is a new optional last argument
+createFormResolver(
+  schema,
+  fields,
+  currentValidationGroup,
+  defaultRequiredMessage,
+  {
+    skipHiddenFields: true,
+  },
+)
+
+interface FormResolverOptions {
+  skipHiddenFields?: boolean
+}
+```
+
+With `skipHiddenFields: true`, a field whose `showWhen` currently returns `false` is not validated, and errors the form-level schema reports at or under its key are dropped, so it never blocks submit. It is validated again as soon as `showWhen` returns `true`. Hidden values are still submitted. `shouldValidateField(field, formValues, currentValidationGroup, skipHiddenFields)` takes the same flag as an optional fourth argument.
 
 ---
 

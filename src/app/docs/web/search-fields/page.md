@@ -103,6 +103,7 @@ Without `selectOptionsFunction`, each item becomes `{ value: item.id, label: ite
 3. Results are mapped through `filter` and `selectOptionsFunction` to create dropdown options
 4. When the user selects an option, the whole `{ value, label }` object is stored in form state; on submit it's converted to the ID string
 5. Clearing the search refetches with an empty search to restore the full result set
+6. If a refetch fails (a network or GraphQL error), the field keeps its current options and stays usable, and the error is logged with `console.warn` (since 0.11.0; earlier releases left it as an unhandled promise rejection)
 
 {% callout type="warning" title="ApolloSearchProvider required" %}
 Wrap your app with `<ApolloSearchProvider>` from `@nestledjs/forms/apollo`, placed inside your existing `<ApolloProvider>`. Apollo search fields throw a setup error at render time if the provider is missing. Both Apollo Client v3 and v4 are supported, and search selects can also run on a non-Apollo data layer — see [Apollo integration](/docs/apollo-integration) for setup and custom adapters.

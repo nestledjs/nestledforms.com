@@ -217,8 +217,16 @@ FormFieldClass.datePicker('endDate', {
 })
 ```
 
-{% callout title="Not yet acted on" %}
-`validationDependencies` is part of the field options type, but the current release does not use it: a `validateWithForm` rule runs whenever its own field is validated (on blur, on change after a failed submit, and on submit).
+When a field listed in `validationDependencies` changes, the dependent field is re-validated too. Without it, "End date must be after start date" stays on screen after the user moves the start date back, until the end date itself changes.
+
+The extra re-validation only happens once the dependent field has been touched or changed, already shows an error, or the form has been submitted. An untouched "confirm password" field therefore shows no error while the user is still typing the password.
+
+- It **adds** re-validation; it doesn't limit it. The field is still validated on its own schedule (see [Validation timing](#validation-timing)), whether or not it lists dependencies.
+- Dotted names match in both directions: `'address'` reacts to a change to `address.city`, and `'address.city'` reacts to `setValue('address', {...})`.
+- It applies to the fields passed to `<Form fields>` and `<NativeForm fields>`. For fields rendered as children, call `useValidationDependencies(form, fields)` (exported from all three packages) with the form instance and those field definitions.
+
+{% callout title="Since 0.11.0" %}
+Before 0.11.0 the option was declared but nothing read it. Forms that already set it now see dependent fields re-validate, and show or clear errors, when a dependency changes.
 {% /callout %}
 
 ---
@@ -342,6 +350,16 @@ FormFieldClass.text('taxId', {
 ```
 
 When the condition is `false`, the field skips validation entirely — even if `required` is set.
+
+### Hidden fields
+
+A field hidden by `showWhen` is still validated by default, so a hidden `required` field blocks submit. Set `skipHiddenFieldValidation` on `<Form>` or `<NativeForm>` (opt-in, default `false`, since 0.11.0) to skip validation for any field whose `showWhen` currently returns `false`:
+
+```tsx
+<Form id="contact" fields={fields} submit={save} skipHiddenFieldValidation />
+```
+
+While a field is hidden, none of its rules run (`required`, `requiredWhen`, `schema`, `validate`, `validateWithForm`), errors the form-level `schema` reports at or under its key are dropped, and it can't block submit. It is validated again as soon as it is shown. Hidden values are still submitted. See [Validation of hidden fields](/docs/conditional-logic#validation-of-hidden-fields) for the details.
 
 ---
 
